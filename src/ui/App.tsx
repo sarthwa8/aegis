@@ -1,0 +1,330 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Box, Static, Text, useApp, useInput } from "ink";
+import TextInput from "ink-text-input";
+import type { AgentSession } from "../session/agentSession.js";
+import type {
+  AppEvent,
+  PermissionRequest,
+  QuestionRequest,
+} from "../session/events.js";
+import { StatusLine } from "./StatusLine.js";
+import { PermissionPrompt, PERMISSION_CHOICES } from "./PermissionPrompt.js";
+import { QuestionPrompt } from "./QuestionPrompt.js";
+import { runCommand } from "../commands.js";
+import { isUnpriced } from "../cost/pricing.js";
+import { AEGIS_NAME, AEGIS_VERSION } from "../version.js";
+
+type Mode = "idle" | "busy" | "permission" | "question";
+
+interface TranscriptItem {
+  id: number;
+  kind: "user" | "assistant" | "tool" | "notice";
+  text: string;
+  level?: "info" | "warn" | "error";
+}
+
+export interface AppProps {
+  session: AgentSession;
+  model: string;
+  cwd: string;
+  todayCostAtStart: number;
+  onResume: (sessionId: string) => void;
+}
+
+export function App(props: AppProps): React.ReactElement {
+  const { session, cwd, todayCostAtStart, onResume } = props;
+  const { exit } = useApp();
+
+  const [items, setItems] = useState<TranscriptItem[]>([]);
+  const [streaming, setStreaming] = useState("");
+  const [mode, setMode] = useState<Mode>("idle");
+  const [input, setInput] = useState("");
+  const [model, setModel] = useState(props.model);
+  const [sessionCost, setSessionCost] = useState(0);
+  const [budget, setBudget] = useState(session.budgetStatus());
+
+  const [permission, setPermission] = useState<PermissionRequest | null>(null);
+  const [permSelected, setPermSelected] = useState(0);
+
+  const [question, setQuestion] = useState<QuestionRequest | null>(null);
+  const [qIndex, setQIndex] = useState(0);
+  const [optIndex, setOptIndex] = useState(0);
+  const [selections, setSelections] = useState<Set<number>>(new Set());
+  const answersRef = useRef<Record<string, string>>({});
+
+  const idCounter = useRef(0);
+  const nextId = () => ++idCounter.current;
+
+  const pushItem = (kind: TranscriptItem["kind"], text: string, level?: TranscriptItem["level"]) => {
+    setItems((prev) => [...prev, { id: nextId(), kind, text, level }]);
+  };
+
+  const refreshCost = () => {
+    setSessionCost(session.liveCostUsd());
+    setBudget(session.budgetStatus());
+  };
+
+  // Subscribe to normalized session events exactly once.
+  useEffect(() => {
+    const handler = (e: AppEvent) => {
+      switch (e.type) {
+        case "session-init":
+          setModel(e.model);
+          break;
+        case "text-delta":
+          setStreaming((s) => s + e.text);
+          break;
+        case "assistant-text":
+          pushItem("assistant", e.text);
+          setStreaming("");
+          break;
+        case "tool-start":
+          pushItem("tool", `${e.toolName}${e.summary ? `  ${e.summary}` : ""}`);
+          setStreaming("");
+          break;
+        case "usage":
+          refreshCost();
+          break;
+        case "turn-complete":
+          setStreaming("");
+          refreshCost();
+          break;
+        case "session-idle":
+          setMode((m) => (m === "permission" || m === "question" ? m : "idle"));
+          refreshCost();
+          break;
+        case "permission-request":
+          setPermission(e.request);
+          setPermSelected(0);
+          setMode("permission");
+          break;
+        case "question-request":
+          setQuestion(e.request);
+          setQIndex(0);
+          setOptIndex(0);
+          setSelections(new Set());
+          answersRef.current = {};
+          setMode("question");
+          break;
+        case "notice":
+          pushItem("notice", e.text, e.level);
+          refreshCost();
+          break;
+        case "session-error":
+          pushItem("notice", `Session error: ${e.message}`, "error");
+          setMode("idle");
+          break;
+        case "status":
+        case "thinking":
+          break;
+      }
+    };
+    session.onEvent(handler);
+    return () => {
+      session.off("event", handler);
+    };
+  }, [session]);
+
+  const submit = async (raw: string) => {
+    const text = raw.trim();
+    setInput("");
+    if (!text) return;
+
+    if (text.startsWith("/")) {
+      const result = await runCommand(text, {
+        setModel: async (m) => {
+          await session.setModel(m);
+          setModel(m);
+        },
+        getModel: () => model,
+        setBudget: (usd) => {
+          session.setBudget(usd);
+          refreshCost();
+        },
+        costSnapshot: () => {
+          const snap = session.meterSnapshot();
+          return { sessionCostUsd: session.liveCostUsd(), turns: snap.turns };
+        },
+        budgetLine: () => {
+          const b = session.budgetStatus();
+          return b ? `Budget: ${Math.round(b.fraction * 100)}% of $${b.limitUsd.toFixed(2)}` : undefined;
+        },
+        clear: () => {
+          setItems([]);
+          setStreaming("");
+        },
+        listSessions: () => {
+          // Injected by start.ts via closure on the session's cwd.
+          return sessionLister();
+        },
+        resume: (sessionId) => onResume(sessionId),
+        quit: () => {
+          void session.dispose().then(() => exit());
+        },
+      });
+      if (result.handled) {
+        for (const line of result.lines) pushItem("notice", line, "info");
+      }
+      return;
+    }
+
+    pushItem("user", text);
+    session.send(text);
+    setMode("busy");
+  };
+
+  // The single input path, dispatched by mode.
+  useInput((inputChar, key) => {
+    if (mode === "busy") {
+      if (key.escape) void session.interrupt();
+      return;
+    }
+    if (mode === "permission" && permission) {
+      if (key.upArrow) setPermSelected((i) => (i + PERMISSION_CHOICES.length - 1) % PERMISSION_CHOICES.length);
+      else if (key.downArrow) setPermSelected((i) => (i + 1) % PERMISSION_CHOICES.length);
+      else if (key.escape) resolvePermission(2);
+      else if (key.return) resolvePermission(permSelected);
+      return;
+    }
+    if (mode === "question" && question) {
+      const q = question.questions[qIndex];
+      if (!q) return;
+      if (key.upArrow) setOptIndex((i) => (i + q.options.length - 1) % q.options.length);
+      else if (key.downArrow) setOptIndex((i) => (i + 1) % q.options.length);
+      else if (inputChar === " " && q.multiSelect) {
+        setSelections((prev) => {
+          const next = new Set(prev);
+          if (next.has(optIndex)) next.delete(optIndex);
+          else next.add(optIndex);
+          return next;
+        });
+      } else if (key.return) {
+        advanceQuestion();
+      }
+      return;
+    }
+  });
+
+  const resolvePermission = (choiceIndex: number) => {
+    if (!permission) return;
+    const choice = PERMISSION_CHOICES[choiceIndex];
+    if (choice.key === "deny") {
+      permission.resolve({ behavior: "deny", message: "User denied this action." });
+      pushItem("notice", `Denied ${permission.toolName}.`, "warn");
+    } else {
+      permission.resolve({
+        behavior: "allow",
+        updatedInput: permission.input,
+        persist: choice.key === "allow-always",
+      });
+    }
+    setPermission(null);
+    setMode("busy");
+  };
+
+  const advanceQuestion = () => {
+    if (!question) return;
+    const q = question.questions[qIndex];
+    const answer = q.multiSelect
+      ? [...selections].map((i) => q.options[i]?.label).filter(Boolean).join(", ")
+      : q.options[optIndex]?.label ?? "";
+    answersRef.current[q.question] = answer;
+
+    if (qIndex + 1 < question.questions.length) {
+      setQIndex(qIndex + 1);
+      setOptIndex(0);
+      setSelections(new Set());
+    } else {
+      question.resolve(answersRef.current);
+      setQuestion(null);
+      setMode("busy");
+    }
+  };
+
+  const composerActive = mode === "idle" || mode === "busy";
+  const unpriced = isUnpriced(model);
+
+  return (
+    <Box flexDirection="column">
+      <Static items={items}>
+        {(item) => <TranscriptLine key={item.id} item={item} />}
+      </Static>
+
+      {streaming && (
+        <Box>
+          <Text>{streaming}</Text>
+        </Box>
+      )}
+
+      {mode === "permission" && permission && (
+        <PermissionPrompt request={permission} selected={permSelected} />
+      )}
+      {mode === "question" && question && (
+        <QuestionPrompt
+          questions={question.questions}
+          questionIndex={qIndex}
+          optionIndex={optIndex}
+          selections={selections}
+        />
+      )}
+
+      <Box marginTop={1}>
+        <StatusLine
+          model={model}
+          cwd={cwd}
+          sessionCostUsd={sessionCost}
+          todayCostUsd={todayCostAtStart + sessionCost}
+          budget={budget}
+          busy={mode === "busy"}
+          unpriced={unpriced}
+        />
+      </Box>
+
+      {composerActive && (
+        <Box>
+          <Text color="cyan">{mode === "busy" ? "… " : "› "}</Text>
+          <TextInput
+            value={input}
+            onChange={setInput}
+            onSubmit={submit}
+            focus={composerActive}
+            placeholder={mode === "busy" ? "queue a follow-up… (Esc interrupts)" : "ask anything, or /help"}
+          />
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+function TranscriptLine({ item }: { item: TranscriptItem }): React.ReactElement {
+  switch (item.kind) {
+    case "user":
+      return (
+        <Box>
+          <Text color="cyan">› </Text>
+          <Text>{item.text}</Text>
+        </Box>
+      );
+    case "assistant":
+      return <Text>{item.text}</Text>;
+    case "tool":
+      return <Text dimColor>⏺ {item.text}</Text>;
+    case "notice": {
+      const color = item.level === "error" ? "red" : item.level === "warn" ? "yellow" : "gray";
+      return <Text color={color}>{item.text}</Text>;
+    }
+  }
+}
+
+// Set by start.ts so /resume can list sessions for the current cwd.
+let sessionLister: () => { sessionId: string; firstPrompt: string; lastActive: string }[] = () => [];
+export function setSessionLister(fn: typeof sessionLister): void {
+  sessionLister = fn;
+}
+
+export function bannerLines(model: string): string[] {
+  return [
+    `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`,
+    `Model: ${model}. Type /help for commands, Esc to interrupt.`,
+  ];
+}

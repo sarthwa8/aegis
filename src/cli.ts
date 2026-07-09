@@ -1,0 +1,82 @@
+import { Command } from "commander";
+import { AEGIS_VERSION, AEGIS_TAGLINE } from "./version.js";
+import { loadConfig } from "./config/settings.js";
+import { loadPricingOverrides } from "./config/settings.js";
+
+async function main(): Promise<void> {
+  loadPricingOverrides();
+  const config = loadConfig();
+  const program = new Command();
+
+  program
+    .name("aegis")
+    .description(AEGIS_TAGLINE)
+    .version(AEGIS_VERSION);
+
+  program
+    .option("-p, --print <prompt>", "run a single prompt non-interactively and exit")
+    .option("-m, --model <model>", "model to use", config.defaultModel)
+    .option("--budget <usd>", "hard session budget in USD (graceful stop)", parseFloat)
+    .option("--continue", "resume the most recent session in this directory")
+    .option("--resume <sessionId>", "resume a specific session")
+    .option("--allow-write", "in one-shot mode, allow file edits (default read-only)")
+    .option("--debug-json <file>", "append every raw SDK message to a JSONL file")
+    .action(async (opts) => {
+      const cwd = process.cwd();
+      const model: string = opts.model;
+      const budgetUsd: number | undefined =
+        opts.budget ?? config.defaultBudgetUsd ?? undefined;
+
+      if (opts.print) {
+        const { runOneShot } = await import("./oneshot.js");
+        const code = await runOneShot({
+          prompt: opts.print,
+          model,
+          cwd,
+          budgetUsd,
+          debugJsonFile: opts.debugJson,
+          allowWrite: opts.allowWrite,
+        });
+        process.exit(code);
+      }
+
+      // Interactive REPL.
+      const { startRepl } = await import("./ui/start.js");
+      await startRepl({
+        model,
+        cwd,
+        budgetUsd,
+        continueRecent: Boolean(opts.continue),
+        resumeSessionId: opts.resume,
+        debugJsonFile: opts.debugJson,
+      });
+    });
+
+  program
+    .command("spend")
+    .description("show recorded spend from the local ledger")
+    .option("--by <dimension>", "group by: project | model | day", "project")
+    .option("--days <n>", "only include the last N days", (v) => parseInt(v, 10))
+    .action(async (opts) => {
+      const { runSpendReport } = await import("./reports.js");
+      const by = ["project", "model", "day"].includes(opts.by) ? opts.by : "project";
+      runSpendReport({ by, days: opts.days });
+    });
+
+  program
+    .command("estimate <prompt>")
+    .description("print worst-case and typical cost without calling the API")
+    .option("-m, --model <model>", "model to price", config.defaultModel)
+    .option("--max-turns <n>", "assumed max agentic turns", (v) => parseInt(v, 10), 15)
+    .action(async (prompt, opts) => {
+      const { runEstimate } = await import("./reports.js");
+      runEstimate({ prompt, model: opts.model, cwd: process.cwd(), maxTurns: opts.maxTurns });
+    });
+
+  await program.parseAsync(process.argv);
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+});

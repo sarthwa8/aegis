@@ -1,0 +1,98 @@
+// Client-side slash commands, intercepted before anything reaches the SDK.
+// A command returns lines to print in the transcript (or performs a side effect
+// via the provided context).
+
+import { formatUSD } from "./cost/pricing.js";
+import { AEGIS_NAME, AEGIS_VERSION } from "./version.js";
+
+export interface CommandContext {
+  setModel: (model: string) => Promise<void>;
+  getModel: () => string;
+  setBudget: (usd: number) => void;
+  costSnapshot: () => { sessionCostUsd: number; turns: number };
+  budgetLine: () => string | undefined;
+  clear: () => void;
+  listSessions: () => { sessionId: string; firstPrompt: string; lastActive: string }[];
+  resume: (sessionId: string) => void;
+  quit: () => void;
+}
+
+export interface CommandResult {
+  lines: string[];
+  handled: boolean;
+}
+
+const HELP = [
+  `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`,
+  "",
+  "  /help              show this help",
+  "  /model [name]      show or switch the model",
+  "  /cost              show session spend",
+  "  /budget <usd>      set or raise the session budget",
+  "  /clear             start a fresh conversation",
+  "  /resume [n]        list recent sessions, or resume the n-th",
+  "  /quit              exit",
+  "",
+  "  Esc                interrupt the agent mid-turn",
+];
+
+export async function runCommand(input: string, ctx: CommandContext): Promise<CommandResult> {
+  if (!input.startsWith("/")) return { lines: [], handled: false };
+  const [cmd, ...rest] = input.slice(1).trim().split(/\s+/);
+  const arg = rest.join(" ");
+
+  switch (cmd) {
+    case "help":
+      return { lines: HELP, handled: true };
+
+    case "model":
+      if (!arg) return { lines: [`Model: ${ctx.getModel()}`], handled: true };
+      await ctx.setModel(arg);
+      return { lines: [`Model switched to ${arg}`], handled: true };
+
+    case "cost": {
+      const snap = ctx.costSnapshot();
+      const lines = [`Session: ${formatUSD(snap.sessionCostUsd)} across ${snap.turns} turn${snap.turns === 1 ? "" : "s"}`];
+      const budget = ctx.budgetLine();
+      if (budget) lines.push(budget);
+      return { lines, handled: true };
+    }
+
+    case "budget": {
+      const usd = parseFloat(arg);
+      if (!(usd > 0)) return { lines: ["Usage: /budget <usd>  (e.g. /budget 1.50)"], handled: true };
+      ctx.setBudget(usd);
+      return { lines: [`Budget set to ${formatUSD(usd)}`], handled: true };
+    }
+
+    case "clear":
+      ctx.clear();
+      return { lines: ["Started a fresh conversation."], handled: true };
+
+    case "resume": {
+      const sessions = ctx.listSessions();
+      if (sessions.length === 0) return { lines: ["No prior sessions in this directory."], handled: true };
+      if (!arg) {
+        const lines = ["Recent sessions:"];
+        sessions.slice(0, 9).forEach((s, i) => {
+          lines.push(`  ${i + 1}. ${s.firstPrompt.slice(0, 60)}  (${new Date(s.lastActive).toLocaleString()})`);
+        });
+        lines.push("Use /resume <n> to resume one.");
+        return { lines, handled: true };
+      }
+      const n = parseInt(arg, 10);
+      const target = sessions[n - 1];
+      if (!target) return { lines: [`No session ${n}.`], handled: true };
+      ctx.resume(target.sessionId);
+      return { lines: [`Resuming session from ${new Date(target.lastActive).toLocaleString()}…`], handled: true };
+    }
+
+    case "quit":
+    case "exit":
+      ctx.quit();
+      return { lines: [], handled: true };
+
+    default:
+      return { lines: [`Unknown command: /${cmd}. Try /help.`], handled: true };
+  }
+}

@@ -33,6 +33,11 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
     printOnboarding();
     return;
   }
+  if (!process.stdin.isTTY) {
+    console.error("Interactive mode needs a terminal. For scripts, use: aegis -p \"<prompt>\"");
+    process.exitCode = 1;
+    return;
+  }
 
   const ledgerRecords = readRecords(LEDGER_FILE);
   const todayAtStart = todaySpend(ledgerRecords);

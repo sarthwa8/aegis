@@ -22,7 +22,14 @@ export interface ReplOptions {
 }
 
 export async function startRepl(opts: ReplOptions): Promise<void> {
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const hasAuth =
+    process.env.ANTHROPIC_API_KEY ||
+    process.env.ANTHROPIC_AUTH_TOKEN ||
+    process.env.CLAUDE_CODE_USE_BEDROCK ||
+    process.env.CLAUDE_CODE_USE_ANTHROPIC_AWS ||
+    process.env.CLAUDE_CODE_USE_VERTEX ||
+    process.env.CLAUDE_CODE_USE_FOUNDRY;
+  if (!hasAuth) {
     printOnboarding();
     return;
   }

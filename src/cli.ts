@@ -66,11 +66,12 @@ async function main(): Promise<void> {
   program
     .command("estimate <prompt>")
     .description("print worst-case and typical cost without calling the API")
-    .option("-m, --model <model>", "model to price", config.defaultModel)
     .option("--max-turns <n>", "assumed max agentic turns", (v) => parseInt(v, 10), 15)
-    .action(async (prompt, opts) => {
+    .action(async (prompt, opts, cmd) => {
       const { runEstimate } = await import("./reports.js");
-      runEstimate({ prompt, model: opts.model, cwd: process.cwd(), maxTurns: opts.maxTurns });
+      // -m/--model lives on the root command; optsWithGlobals merges it in.
+      const model: string = cmd.optsWithGlobals().model ?? config.defaultModel;
+      runEstimate({ prompt, model, cwd: process.cwd(), maxTurns: opts.maxTurns });
     });
 
   await program.parseAsync(process.argv);

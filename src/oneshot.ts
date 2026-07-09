@@ -35,6 +35,7 @@ export async function runOneShot(args: OneShotArgs): Promise<number> {
   let reportedCost: number | undefined;
   let fallbackCost = 0;
   let numTurns = 0;
+  let authFailed = false;
   const tokens = { input: 0, output: 0 };
 
   const debug = args.debugJsonFile
@@ -46,8 +47,21 @@ export async function runOneShot(args: OneShotArgs): Promise<number> {
       debug?.write(JSON.stringify(msg) + "\n");
       handle(msg);
     }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (authFailed || /not logged in|authentication/i.test(message)) {
+      printAuthHelp();
+      return 1;
+    }
+    process.stderr.write(`\nError: ${message}\n`);
+    return 1;
   } finally {
     debug?.end();
+  }
+
+  if (authFailed) {
+    printAuthHelp();
+    return 1;
   }
 
   function handle(msg: SDKMessage): void {
@@ -56,6 +70,10 @@ export async function runOneShot(args: OneShotArgs): Promise<number> {
       return;
     }
     if (msg.type === "assistant") {
+      if ((msg as { error?: string }).error === "authentication_failed") {
+        authFailed = true;
+        return;
+      }
       const content = (msg.message?.content ?? []) as { type?: string; text?: string; name?: string }[];
       for (const b of content) {
         if (b.type === "text" && b.text) process.stdout.write(b.text);
@@ -96,4 +114,20 @@ export async function runOneShot(args: OneShotArgs): Promise<number> {
     });
   }
   return 0;
+}
+
+function printAuthHelp(): void {
+  process.stderr.write(
+    [
+      "",
+      "Aegis needs Claude API credentials.",
+      "",
+      "  1. Create a key at https://console.anthropic.com/settings/keys",
+      "  2. export ANTHROPIC_API_KEY=sk-ant-...",
+      "  3. Run the command again.",
+      "",
+      "Bedrock/Vertex/Foundry are supported via CLAUDE_CODE_USE_BEDROCK=1 etc.",
+      "",
+    ].join("\n"),
+  );
 }

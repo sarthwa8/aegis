@@ -64,6 +64,15 @@ export function App(props: AppProps): React.ReactElement {
     setBudget(session.budgetStatus());
   };
 
+  // Startup banner (once).
+  useEffect(() => {
+    setItems([
+      { id: nextId(), kind: "notice", text: `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`, level: "info" },
+      { id: nextId(), kind: "notice", text: "Type /help for commands · Esc interrupts the agent", level: "info" },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Subscribe to normalized session events exactly once.
   useEffect(() => {
     const handler = (e: AppEvent) => {
@@ -320,11 +329,4 @@ function TranscriptLine({ item }: { item: TranscriptItem }): React.ReactElement 
 let sessionLister: () => { sessionId: string; firstPrompt: string; lastActive: string }[] = () => [];
 export function setSessionLister(fn: typeof sessionLister): void {
   sessionLister = fn;
-}
-
-export function bannerLines(model: string): string[] {
-  return [
-    `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`,
-    `Model: ${model}. Type /help for commands, Esc to interrupt.`,
-  ];
 }

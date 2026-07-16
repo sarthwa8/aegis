@@ -71,6 +71,11 @@ export class AgentSession extends EventEmitter {
     return this.firstPrompt;
   }
 
+  /** True while a turn is running — used by crash-safety to decide whether to mark interrupted. */
+  isBusy(): boolean {
+    return this.turnInFlight;
+  }
+
   async interrupt(): Promise<void> {
     try {
       await this.q?.interrupt();
@@ -247,7 +252,7 @@ export class AgentSession extends EventEmitter {
   private handleResult(msg: Extract<SDKMessage, { type: "result" }>): void {
     const usage = extractUsage(msg.usage);
     const reported = typeof msg.total_cost_usd === "number" ? msg.total_cost_usd : undefined;
-    this.meter.completeTurn(reported);
+    const turnCostUsd = this.meter.completeTurn(reported);
     this.turnInFlight = false;
 
     // Ledger: one record per completed turn.
@@ -270,6 +275,7 @@ export class AgentSession extends EventEmitter {
 
     this.emit_({
       type: "turn-complete",
+      turnCostUsd,
       reportedCostUsd: reported,
       usage,
       isError: msg.is_error ?? false,

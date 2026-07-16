@@ -1,11 +1,22 @@
 import { Command } from "commander";
 import { AEGIS_VERSION, AEGIS_TAGLINE } from "./version.js";
-import { loadConfig } from "./config/settings.js";
-import { loadPricingOverrides } from "./config/settings.js";
+import { loadConfig, loadPricingOverrides } from "./config/settings.js";
+import { ConfigError } from "./config/schema.js";
+import type { AegisConfig } from "./config/settings.js";
 
 async function main(): Promise<void> {
   loadPricingOverrides();
-  const config = loadConfig();
+  // Fail loud on a broken config rather than silently running unbudgeted.
+  let config: AegisConfig;
+  try {
+    config = loadConfig();
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error(`\nConfiguration error: ${err.message}\nFix or delete the file, or run \`aegis doctor\`.\n`);
+      process.exit(2);
+    }
+    throw err;
+  }
   const program = new Command();
 
   program
@@ -72,6 +83,24 @@ async function main(): Promise<void> {
       // -m/--model lives on the root command; optsWithGlobals merges it in.
       const model: string = cmd.optsWithGlobals().model ?? config.defaultModel;
       runEstimate({ prompt, model, cwd: process.cwd(), maxTurns: opts.maxTurns });
+    });
+
+  program
+    .command("doctor")
+    .description("check environment and data health")
+    .action(async () => {
+      const { runDoctor } = await import("./doctor.js");
+      process.exit(runDoctor());
+    });
+
+  program
+    .command("gc")
+    .description("repair the spend ledger by quarantining corrupt lines")
+    .action(async () => {
+      const { repairLedger } = await import("./cost/ledger.js");
+      const { LEDGER_FILE } = await import("./config/paths.js");
+      const removed = repairLedger(LEDGER_FILE);
+      console.log(removed === 0 ? "Ledger is clean — nothing to repair." : `Quarantined ${removed} corrupt line${removed === 1 ? "" : "s"}.`);
     });
 
   await program.parseAsync(process.argv);

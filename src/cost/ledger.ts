@@ -1,50 +1,95 @@
 // Append-only spend ledger: one JSONL record per completed turn.
-// Crash loses at most the in-flight turn. Reports stream-parse and aggregate;
-// no database until the file measurably hurts.
+//
+// Durability contract:
+//  - Appends use O_APPEND (Node 'a' flag), so concurrent writers from separate
+//    terminals never interleave within a line.
+//  - A crash mid-write leaves at most one torn trailing line; readLedger
+//    quarantines it (and any hand-corrupted line) instead of failing the report.
+//  - Every record carries a schema version `v` so future formats can migrate.
 
 import fs from "node:fs";
 import path from "node:path";
+import { LedgerRecordSchema, SCHEMA_VERSION, type LedgerRecord } from "../config/schema.js";
 
-export interface LedgerRecord {
-  ts: string; // ISO 8601
-  projectDir: string;
-  sessionId: string;
-  model: string;
-  usage: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-  };
-  costUsd: number;
-}
+export type { LedgerRecord } from "../config/schema.js";
 
 export function appendRecord(file: string, rec: LedgerRecord): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, JSON.stringify(rec) + "\n", "utf8");
+  const stamped: LedgerRecord = { v: SCHEMA_VERSION, ...rec };
+  // Self-heal: if a previous write was torn by a crash (no trailing newline),
+  // a naive append would concatenate onto it and corrupt THIS record too. Emit
+  // a leading newline first so the torn line stays isolated (and is quarantined
+  // on read) while the new record lands intact on its own line.
+  const prefix = needsLeadingNewline(file) ? "\n" : "";
+  // Single write call under O_APPEND → atomic per record on POSIX.
+  fs.appendFileSync(file, prefix + JSON.stringify(stamped) + "\n", "utf8");
 }
 
-/** Tolerant parse: skips corrupt lines rather than failing the report. */
-export function readRecords(file: string): LedgerRecord[] {
+function needsLeadingNewline(file: string): boolean {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(file, "r");
+    const size = fs.fstatSync(fd).size;
+    if (size === 0) return false;
+    const buf = Buffer.alloc(1);
+    fs.readSync(fd, buf, 0, 1, size - 1);
+    return buf[0] !== 0x0a; // last byte is not '\n'
+  } catch {
+    return false; // file doesn't exist yet
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+export interface LedgerReadResult {
+  records: LedgerRecord[];
+  /** Non-empty lines that failed to parse/validate (torn or corrupt). */
+  skipped: number;
+}
+
+/** Validated, repair-tolerant read. Reports how many lines were quarantined. */
+export function readLedger(file: string): LedgerReadResult {
   let raw: string;
   try {
     raw = fs.readFileSync(file, "utf8");
   } catch {
-    return [];
+    return { records: [], skipped: 0 };
   }
   const records: LedgerRecord[] = [];
+  let skipped = 0;
   for (const line of raw.split("\n")) {
     if (!line.trim()) continue;
+    let parsed: unknown;
     try {
-      const rec = JSON.parse(line) as LedgerRecord;
-      if (typeof rec.costUsd === "number" && typeof rec.ts === "string") {
-        records.push(rec);
-      }
+      parsed = JSON.parse(line);
     } catch {
-      // skip corrupt line
+      skipped++;
+      continue;
     }
+    const result = LedgerRecordSchema.safeParse(parsed);
+    if (result.success) records.push(result.data);
+    else skipped++;
   }
-  return records;
+  return { records, skipped };
+}
+
+/** Convenience wrapper for the common case where callers only want the records. */
+export function readRecords(file: string): LedgerRecord[] {
+  return readLedger(file).records;
+}
+
+/**
+ * Rewrite the ledger dropping any torn/corrupt lines. Returns how many were
+ * removed. Used by `aegis gc` / recovery — not on the hot path.
+ */
+export function repairLedger(file: string): number {
+  const { records, skipped } = readLedger(file);
+  if (skipped === 0) return 0;
+  const body = records.map((r) => JSON.stringify(r)).join("\n") + (records.length ? "\n" : "");
+  const tmp = `${file}.repair.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, body, "utf8");
+  fs.renameSync(tmp, file);
+  return skipped;
 }
 
 /** Total prior spend recorded for a session — makes --budget honest across resume. */
@@ -68,25 +113,16 @@ export interface AggregateRow {
   outputTokens: number;
 }
 
-export function aggregate(
-  records: LedgerRecord[],
-  opts: AggregateOptions,
-): AggregateRow[] {
+export function aggregate(records: LedgerRecord[], opts: AggregateOptions): AggregateRow[] {
   const cutoff =
-    opts.sinceDays !== undefined
-      ? Date.now() - opts.sinceDays * 24 * 60 * 60 * 1000
-      : undefined;
+    opts.sinceDays !== undefined ? Date.now() - opts.sinceDays * 24 * 60 * 60 * 1000 : undefined;
 
   const rows = new Map<string, AggregateRow>();
   for (const rec of records) {
     if (cutoff !== undefined && Date.parse(rec.ts) < cutoff) continue;
     if (opts.projectDir && rec.projectDir !== opts.projectDir) continue;
     const key =
-      opts.by === "project"
-        ? rec.projectDir
-        : opts.by === "model"
-          ? rec.model
-          : rec.ts.slice(0, 10);
+      opts.by === "project" ? rec.projectDir : opts.by === "model" ? rec.model : rec.ts.slice(0, 10);
     let row = rows.get(key);
     if (!row) {
       row = { key, costUsd: 0, turns: 0, inputTokens: 0, outputTokens: 0 };
@@ -105,7 +141,5 @@ export function todaySpend(records: LedgerRecord[]): number {
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
   const cutoff = midnight.getTime();
-  return records
-    .filter((r) => Date.parse(r.ts) >= cutoff)
-    .reduce((sum, r) => sum + r.costUsd, 0);
+  return records.filter((r) => Date.parse(r.ts) >= cutoff).reduce((sum, r) => sum + r.costUsd, 0);
 }

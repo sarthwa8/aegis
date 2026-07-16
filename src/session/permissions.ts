@@ -45,6 +45,8 @@ export function createCanUseTool(deps: PermissionBridgeDeps): CanUseTool {
           toolName,
           input,
           title: options.title,
+          decisionReason: options.decisionReason,
+          blockedPath: options.blockedPath,
           suggestions,
           resolve: (resolution) => {
             options.signal.removeEventListener("abort", onAbort);

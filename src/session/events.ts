@@ -11,6 +11,10 @@ export interface PermissionRequest {
   input: Record<string, unknown>;
   /** Rendered prompt sentence from the SDK, when present. */
   title?: string;
+  /** SDK's own reason this was routed to a prompt (rule/mode/classifier). */
+  decisionReason?: string;
+  /** Path outside allowed directories that triggered the request, if any. */
+  blockedPath?: string;
   suggestions: unknown[]; // PermissionUpdate[] — echoed back opaquely
   resolve: (result: PermissionResolution) => void;
 }
@@ -39,7 +43,7 @@ export type AppEvent =
   | { type: "thinking"; text: string }
   | { type: "tool-start"; toolName: string; summary: string; toolUseId: string }
   | { type: "usage"; usage: TokenUsage }
-  | { type: "turn-complete"; reportedCostUsd?: number; usage?: TokenUsage; isError: boolean; subtype: string }
+  | { type: "turn-complete"; turnCostUsd: number; reportedCostUsd?: number; usage?: TokenUsage; isError: boolean; subtype: string }
   | { type: "permission-request"; request: PermissionRequest }
   | { type: "question-request"; request: QuestionRequest }
   | { type: "status"; text: string }

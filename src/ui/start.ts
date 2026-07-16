@@ -6,7 +6,14 @@ import React from "react";
 import { render } from "ink";
 import { AgentSession } from "../session/agentSession.js";
 import { App, setSessionLister } from "./App.js";
-import { upsertSession, sessionsForCwd, mostRecentSession } from "../session/store.js";
+import {
+  upsertSession,
+  sessionsForCwd,
+  mostRecentSession,
+  clearInterrupted,
+  interruptedSessions,
+} from "../session/store.js";
+import { installCrashSafety } from "../session/crashSafety.js";
 import { appendRecord, readRecords, sessionSpend, todaySpend } from "../cost/ledger.js";
 import { LEDGER_FILE } from "../config/paths.js";
 import type { LedgerRecord } from "../cost/ledger.js";
@@ -49,6 +56,19 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
   }
   const carriedOver = resumeId ? sessionSpend(ledgerRecords, resumeId) : 0;
 
+  // Recovery: if the user isn't already resuming and a prior session in this
+  // directory was killed mid-turn, surface it as a startup hint.
+  const initialNotices: string[] = [];
+  if (!resumeId) {
+    const stranded = interruptedSessions(opts.cwd);
+    if (stranded.length > 0) {
+      initialNotices.push(
+        `${stranded.length} session${stranded.length === 1 ? "" : "s"} here ended mid-task — /resume to pick one up.`,
+      );
+    }
+  }
+  if (resumeId) clearInterrupted(resumeId);
+
   const debugStream = opts.debugJsonFile
     ? fs.createWriteStream(opts.debugJsonFile, { flags: "a" })
     : undefined;
@@ -89,6 +109,14 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
 
   session.start();
 
+  // Crash-safety: mark the session interrupted if we die mid-turn, and flush
+  // the debug stream. getSessionId/isBusy read the *current* session closure.
+  installCrashSafety({
+    getSessionId: () => session.currentSessionId(),
+    isBusy: () => session.isBusy(),
+    flush: () => debugStream?.end(),
+  });
+
   const renderApp = () => {
     rerender(
       React.createElement(App, {
@@ -97,6 +125,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
         cwd: opts.cwd,
         todayCostAtStart: todayAtStart,
         onResume,
+        initialNotices,
       }),
     );
   };
@@ -119,6 +148,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
       cwd: opts.cwd,
       todayCostAtStart: todayAtStart,
       onResume,
+      initialNotices,
     }),
   );
 }

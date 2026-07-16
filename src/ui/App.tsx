@@ -11,14 +11,14 @@ import { StatusLine } from "./StatusLine.js";
 import { PermissionPrompt, PERMISSION_CHOICES } from "./PermissionPrompt.js";
 import { QuestionPrompt } from "./QuestionPrompt.js";
 import { runCommand } from "../commands.js";
-import { isUnpriced } from "../cost/pricing.js";
+import { isUnpriced, formatUSD } from "../cost/pricing.js";
 import { AEGIS_NAME, AEGIS_VERSION } from "../version.js";
 
 type Mode = "idle" | "busy" | "permission" | "question";
 
 interface TranscriptItem {
   id: number;
-  kind: "user" | "assistant" | "tool" | "notice";
+  kind: "user" | "assistant" | "tool" | "notice" | "cost";
   text: string;
   level?: "info" | "warn" | "error";
 }
@@ -29,10 +29,11 @@ export interface AppProps {
   cwd: string;
   todayCostAtStart: number;
   onResume: (sessionId: string) => void;
+  initialNotices?: string[];
 }
 
 export function App(props: AppProps): React.ReactElement {
-  const { session, cwd, todayCostAtStart, onResume } = props;
+  const { session, cwd, todayCostAtStart, onResume, initialNotices } = props;
   const { exit } = useApp();
 
   const [items, setItems] = useState<TranscriptItem[]>([]);
@@ -66,10 +67,14 @@ export function App(props: AppProps): React.ReactElement {
 
   // Startup banner (once).
   useEffect(() => {
-    setItems([
+    const banner: TranscriptItem[] = [
       { id: nextId(), kind: "notice", text: `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`, level: "info" },
       { id: nextId(), kind: "notice", text: "Type /help for commands · Esc interrupts the agent", level: "info" },
-    ]);
+    ];
+    for (const note of initialNotices ?? []) {
+      banner.push({ id: nextId(), kind: "notice", text: note, level: "warn" });
+    }
+    setItems(banner);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -96,6 +101,10 @@ export function App(props: AppProps): React.ReactElement {
           break;
         case "turn-complete":
           setStreaming("");
+          // A1: attribute the turn's cost inline so spend is felt per-action.
+          if (!isUnpriced(model) && e.turnCostUsd > 0) {
+            pushItem("cost", `— ${formatUSD(e.turnCostUsd)} this turn`);
+          }
           refreshCost();
           break;
         case "session-idle":
@@ -266,7 +275,7 @@ export function App(props: AppProps): React.ReactElement {
       )}
 
       {mode === "permission" && permission && (
-        <PermissionPrompt request={permission} selected={permSelected} />
+        <PermissionPrompt request={permission} selected={permSelected} cwd={cwd} />
       )}
       {mode === "question" && question && (
         <QuestionPrompt
@@ -318,6 +327,8 @@ function TranscriptLine({ item }: { item: TranscriptItem }): React.ReactElement 
       return <Text>{item.text}</Text>;
     case "tool":
       return <Text dimColor>⏺ {item.text}</Text>;
+    case "cost":
+      return <Text color="cyan" dimColor>{item.text}</Text>;
     case "notice": {
       const color = item.level === "error" ? "red" : item.level === "warn" ? "yellow" : "gray";
       return <Text color={color}>{item.text}</Text>;

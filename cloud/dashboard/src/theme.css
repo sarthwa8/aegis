@@ -1,0 +1,114 @@
+/* Aegis dashboard — the org's ledger instrument panel. Same brass identity as
+   the marketing site: dark = instrument panel, light = paper ledger, mono type.
+   This is a UI (scanned + operated), so the craft is information design:
+   summary tiles first, state encoded in color, tabular numerics everywhere. */
+
+:root {
+  --ground: #f1ead9;
+  --panel: #fbf6ea;
+  --panel-2: #ede4d0;
+  --line: #d6cbaf;
+  --line-2: #c6b994;
+  --ink: #221c10;
+  --ink-dim: #5e5439;
+  --ink-faint: #8c7f5d;
+  --brass: #8a6a1c;
+  --brass-hi: #6e5312;
+  --ok: #2e8b4e;
+  --warn: #b0741a;
+  --crit: #be3b29;
+  --glow: rgba(138, 106, 28, 0.09);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #13100a;
+    --panel: #1c1810;
+    --panel-2: #241e13;
+    --line: #362e1d;
+    --line-2: #4a3f27;
+    --ink: #efe7d3;
+    --ink-dim: #a99d80;
+    --ink-faint: #6e654d;
+    --brass: #cba455;
+    --brass-hi: #e4bd65;
+    --ok: #64be79;
+    --warn: #e6a344;
+    --crit: #e5604d;
+    --glow: rgba(203, 164, 85, 0.13);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  background: var(--ground);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+  line-height: 1.5;
+}
+a { color: var(--brass); text-decoration: none; }
+a:hover { color: var(--brass-hi); }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+.wrap { max-width: 1000px; margin: 0 auto; padding: 0 22px; }
+
+/* nav */
+.nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .04em; }
+.brand svg { width: 20px; height: 20px; }
+.nav-right { display: flex; align-items: center; gap: 18px; color: var(--ink-dim); font-size: 12.5px; }
+.nav a.tab { color: var(--ink-dim); border-bottom: 2px solid transparent; padding-bottom: 4px; }
+.nav a.tab.active { color: var(--ink); border-color: var(--brass); }
+.btn-link { background: none; border: none; color: var(--ink-dim); font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.btn-link:hover { color: var(--brass); }
+
+/* stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 26px 0; }
+@media (max-width: 700px) { .tiles { grid-template-columns: 1fr; } }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--brass); border-radius: 4px; padding: 16px 18px; }
+.tile .label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint); }
+.tile .value { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin-top: 6px; }
+.tile .sub { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 18px; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 4px; overflow: hidden; }
+.seg button { background: var(--panel); border: none; color: var(--ink-dim); font-family: inherit; font-size: 12.5px; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line-2); }
+.seg button.on { background: var(--brass); color: #17130a; font-weight: 700; }
+
+/* breakdown */
+.rows { border-top: 1px solid var(--line-2); }
+.brow { display: grid; grid-template-columns: 200px 1fr 96px 90px; gap: 14px; align-items: center; padding: 11px 4px; border-bottom: 1px solid var(--line); }
+@media (max-width: 640px) { .brow { grid-template-columns: 1fr 80px; } .brow .bar, .brow .toks { display: none; } }
+.brow .k { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brow .bar { height: 8px; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 2px; overflow: hidden; }
+.brow .bar > span { display: block; height: 100%; background: var(--brass); }
+.brow .cost { text-align: right; color: var(--ink); font-weight: 600; }
+.brow .toks { text-align: right; color: var(--ink-faint); font-size: 12px; }
+
+/* forms / login */
+.card { background: var(--panel); border: 1px solid var(--line-2); border-radius: 6px; padding: 26px; max-width: 380px; margin: 8vh auto 0; }
+.card h1 { font-size: 18px; margin: 0 0 4px; }
+.card p { color: var(--ink-dim); font-size: 12.5px; margin: 0 0 18px; }
+label { display: block; font-size: 12px; color: var(--ink-dim); margin: 12px 0 5px; letter-spacing: .04em; }
+input, textarea, select {
+  width: 100%; background: var(--ground); border: 1px solid var(--line-2); border-radius: 3px;
+  color: var(--ink); font-family: inherit; font-size: 14px; padding: 9px 11px;
+}
+textarea { min-height: 130px; resize: vertical; }
+.btn { width: 100%; margin-top: 18px; background: var(--brass); color: #17130a; border: 1px solid var(--brass); border-radius: 3px; font-family: inherit; font-weight: 700; font-size: 14px; padding: 10px; cursor: pointer; }
+.btn:hover { background: var(--brass-hi); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.secondary { background: transparent; color: var(--ink); }
+
+.error { color: var(--crit); font-size: 12.5px; margin-top: 12px; }
+.muted { color: var(--ink-faint); }
+.center { text-align: center; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line-2); color: var(--ink-dim); }
+.pill.admin { border-color: var(--brass); color: var(--brass); }
+.loading { color: var(--ink-faint); padding: 40px 0; text-align: center; }
+h2.sec { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); margin: 30px 0 12px; }

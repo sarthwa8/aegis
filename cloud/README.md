@@ -86,10 +86,42 @@ curl -X PUT "$AEGIS_CLOUD_URL/v1/policy" \
   -d '{"perSessionCapUsd":2.0,"modelAllowlist":["claude-sonnet-5","claude-haiku-4-5"]}'
 ```
 
+## Deploy the dashboard (static SPA → S3 + CloudFront)
+
+The `terraform apply` above also provisions the dashboard's S3 bucket, CloudFront
+distribution, and a web Cognito client. Build the SPA, write its runtime config,
+and upload:
+
+```bash
+cd dashboard
+npm install
+npm run build                                    # → dashboard/dist
+
+# Point the built app at your API (Terraform outputs), then sync to S3:
+API_URL=$(terraform -chdir=../infra output -raw api_base_url)
+REGION=$(terraform -chdir=../infra output -raw region 2>/dev/null || echo us-east-1)
+WEB_CLIENT=$(terraform -chdir=../infra output -raw cognito_web_client_id)
+BUCKET=$(terraform -chdir=../infra output -raw dashboard_bucket)
+
+cat > dist/config.js <<EOF
+window.AEGIS_CONFIG = { apiUrl: "$API_URL", region: "$REGION", clientId: "$WEB_CLIENT" };
+EOF
+
+aws s3 sync dist "s3://$BUCKET" --delete
+# open the dashboard_url from terraform output
+```
+
+The dashboard uses a hash router, so no CloudFront error-routing is needed. It
+signs in with the same Cognito users as the CLI and reads `/v1/report` and
+`/v1/policy`. Admins can edit the policy from the Policy tab.
+
 ## Redeploy after code changes
 
 ```bash
+# backend
 npm run build && (cd infra && terraform apply)
+# dashboard
+(cd dashboard && npm run build) && aws s3 sync dashboard/dist "s3://$BUCKET" --delete
 ```
 
 ## Cost & privacy
@@ -101,7 +133,8 @@ Run it in your own AWS account for full data ownership.
 
 ## Not yet wired (roadmap)
 
-Self-serve signup / SAML federation on the Cognito pool; the Next.js dashboard
-frontend (the API is ready for it); S3 + Athena FOCUS-format exports; a GSI on
-`developer` for large orgs (queries currently scan-filter within an org
-partition, which is fine to moderate scale).
+Self-serve signup / SAML federation on the Cognito pool; S3 + Athena
+FOCUS-format exports; a GSI on `developer` for large orgs (queries currently
+scan-filter within an org partition, which is fine to moderate scale). The
+dashboard (`dashboard/`) is built and deployable; live sign-in needs a running
+Cognito pool with a confirmed user.

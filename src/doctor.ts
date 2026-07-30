@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { AEGIS_DIR, CONFIG_FILE, LEDGER_FILE } from "./config/paths.js";
-import { readLedger } from "./cost/ledger.js";
+import { readLedger, verifyLedger } from "./cost/ledger.js";
 import { loadConfig } from "./config/settings.js";
 import { ConfigError } from "./config/schema.js";
 
@@ -122,5 +122,18 @@ function checkLedger(): Check {
       fix: "Run `aegis gc` to quarantine corrupt lines.",
     };
   }
-  return { status: "ok", label: "Spend ledger", detail: `${records.length} records` };
+  const chain = verifyLedger(LEDGER_FILE);
+  if (!chain.valid) {
+    return {
+      status: "fail",
+      label: "Spend ledger",
+      detail: `tamper-evidence chain broken at record ${chain.brokenAt}`,
+      fix: "A record was edited or reordered after it was written. Investigate before trusting spend totals.",
+    };
+  }
+  return {
+    status: "ok",
+    label: "Spend ledger",
+    detail: `${records.length} records${chain.chainedCount ? `, chain verified` : ""}`,
+  };
 }

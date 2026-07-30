@@ -43,6 +43,10 @@ export const LedgerRecordSchema = z.object({
     cacheWrite: z.number(),
   }),
   costUsd: z.number(),
+  // Tamper-evidence: each record commits to the previous record's hash.
+  // Optional so pre-chain (legacy) records still validate.
+  prevHash: z.string().optional(),
+  hash: z.string().optional(),
 });
 export type LedgerRecord = z.infer<typeof LedgerRecordSchema>;
 

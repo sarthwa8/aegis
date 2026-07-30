@@ -10,12 +10,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { LedgerRecordSchema, SCHEMA_VERSION, type LedgerRecord } from "../config/schema.js";
+import { GENESIS_HASH, computeHash, verifyChain, type ChainVerification } from "./hashchain.js";
 
 export type { LedgerRecord } from "../config/schema.js";
+export type { ChainVerification } from "./hashchain.js";
 
 export function appendRecord(file: string, rec: LedgerRecord): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const stamped: LedgerRecord = { v: SCHEMA_VERSION, ...rec };
+  // Chain this record to the last one so any later tampering is detectable.
+  const prevHash = lastRecordHash(file);
+  const hash = computeHash(rec, prevHash);
+  const stamped: LedgerRecord = { v: SCHEMA_VERSION, ...rec, prevHash, hash };
   // Self-heal: if a previous write was torn by a crash (no trailing newline),
   // a naive append would concatenate onto it and corrupt THIS record too. Emit
   // a leading newline first so the torn line stays isolated (and is quarantined
@@ -23,6 +28,20 @@ export function appendRecord(file: string, rec: LedgerRecord): void {
   const prefix = needsLeadingNewline(file) ? "\n" : "";
   // Single write call under O_APPEND → atomic per record on POSIX.
   fs.appendFileSync(file, prefix + JSON.stringify(stamped) + "\n", "utf8");
+}
+
+/** Hash of the last chained record in the ledger, or GENESIS if there is none. */
+function lastRecordHash(file: string): string {
+  const { records } = readLedger(file);
+  for (let i = records.length - 1; i >= 0; i--) {
+    if (records[i].hash) return records[i].hash as string;
+  }
+  return GENESIS_HASH;
+}
+
+/** Verify the ledger's tamper-evidence chain. */
+export function verifyLedger(file: string): ChainVerification {
+  return verifyChain(readLedger(file).records);
 }
 
 function needsLeadingNewline(file: string): boolean {

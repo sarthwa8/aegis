@@ -103,6 +103,44 @@ async function main(): Promise<void> {
       console.log(removed === 0 ? "Ledger is clean — nothing to repair." : `Quarantined ${removed} corrupt line${removed === 1 ? "" : "s"}.`);
     });
 
+  // --- Team tier (cloud) ---
+  program
+    .command("login")
+    .description("connect this machine to your team's Aegis control plane")
+    .option("--url <url>", "API base URL (terraform output api_base_url)")
+    .option("--region <region>", "Cognito region")
+    .option("--client-id <id>", "Cognito CLI client id (terraform output cognito_cli_client_id)")
+    .option("--org <orgId>", "your organization id")
+    .option("--email <email>", "developer email")
+    .action(async (opts) => {
+      const { runLogin } = await import("./cloud/commands.js");
+      process.exit(await runLogin({ url: opts.url, region: opts.region, clientId: opts.clientId, org: opts.org, email: opts.email }));
+    });
+
+  program
+    .command("logout")
+    .description("remove stored cloud credentials")
+    .action(async () => {
+      const { runLogout } = await import("./cloud/commands.js");
+      process.exit(runLogout());
+    });
+
+  program
+    .command("sync")
+    .description("push local spend to your team's control plane (tamper-evident)")
+    .action(async () => {
+      const { runSync } = await import("./cloud/commands.js");
+      process.exit(await runSync());
+    });
+
+  program
+    .command("policy")
+    .description("show your org's spend policy (caps and model allowlists)")
+    .action(async () => {
+      const { runPolicy } = await import("./cloud/commands.js");
+      process.exit(await runPolicy());
+    });
+
   await program.parseAsync(process.argv);
 }
 

@@ -97,6 +97,11 @@ output "dashboard_url" {
   value       = "https://${aws_cloudfront_distribution.dashboard.domain_name}"
 }
 
+output "dashboard_distribution_id" {
+  description = "CloudFront distribution id (for cache invalidation on redeploy)."
+  value       = aws_cloudfront_distribution.dashboard.id
+}
+
 output "dashboard_bucket" {
   description = "S3 bucket to upload the built dashboard (dist/) into."
   value       = aws_s3_bucket.dashboard.bucket

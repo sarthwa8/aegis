@@ -1,0 +1,17 @@
+# Remote state — REQUIRED for CI-driven `terraform apply` (the Deploy cloud
+# workflow). Without it, CI uses ephemeral local state and will lose track of
+# resources between runs. Rename to backend.tf and set your bucket/table.
+#
+# One-time bootstrap (create these once, by hand or a tiny separate config):
+#   - an S3 bucket for state (versioned, encrypted)
+#   - a DynamoDB table with a "LockID" (string) partition key for locking
+#
+# terraform {
+#   backend "s3" {
+#     bucket         = "your-terraform-state-bucket"
+#     key            = "aegis/team-tier.tfstate"
+#     region         = "us-east-1"
+#     dynamodb_table = "your-terraform-locks"
+#     encrypt        = true
+#   }
+# }

@@ -1,0 +1,72 @@
+name: Deploy cloud
+
+# Manual + approval-gated on purpose: applying infrastructure should be a
+# deliberate act, not a side effect of every tag. Trigger from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      aws_region:
+        description: AWS region to deploy into
+        required: true
+        default: us-east-1
+
+concurrency: deploy-cloud # never run two applies at once
+
+permissions:
+  contents: read
+  id-token: write # assume the AWS deploy role via OIDC
+
+jobs:
+  deploy:
+    name: Terraform apply + dashboard sync
+    runs-on: ubuntu-latest
+    environment: production # requires a reviewer to approve the run
+    env:
+      AWS_REGION: ${{ inputs.aws_region }}
+      TF_VAR_region: ${{ inputs.aws_region }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ inputs.aws_region }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Lambda bundles
+        working-directory: cloud
+        run: |
+          npm ci
+          npm run build
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform apply
+        working-directory: cloud/infra
+        run: |
+          terraform init
+          terraform apply -auto-approve
+
+      - name: Build and publish dashboard
+        working-directory: cloud
+        run: |
+          API_URL=$(terraform -chdir=infra output -raw api_base_url)
+          WEB_CLIENT=$(terraform -chdir=infra output -raw cognito_web_client_id)
+          BUCKET=$(terraform -chdir=infra output -raw dashboard_bucket)
+          cd dashboard
+          npm ci
+          npm run build
+          cat > dist/config.js <<EOF
+          window.AEGIS_CONFIG = { apiUrl: "$API_URL", region: "$AWS_REGION", clientId: "$WEB_CLIENT" };
+          EOF
+          aws s3 sync dist "s3://$BUCKET" --delete
+
+      - name: Invalidate CloudFront cache
+        working-directory: cloud/infra
+        run: |
+          DIST_ID=$(terraform output -raw dashboard_distribution_id)
+          aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"

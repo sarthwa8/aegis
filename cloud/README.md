@@ -86,6 +86,18 @@ curl -X PUT "$AEGIS_CLOUD_URL/v1/policy" \
   -d '{"perSessionCapUsd":2.0,"modelAllowlist":["claude-sonnet-5","claude-haiku-4-5"]}'
 ```
 
+## The fastest path: `./deploy.sh`
+
+From `cloud/`, once AWS is configured (`aws configure`), `./deploy.sh` does the
+whole thing — builds the backend, `terraform apply`, builds + uploads the
+dashboard **and** the public landing page, invalidates CloudFront, and prints
+both links:
+
+- **Public landing page** (`cloud/site/`) — no login, share with anyone.
+- **Team dashboard** (`cloud/dashboard/`) — Cognito sign-in, real spend data.
+
+The manual steps below are the same thing broken out.
+
 ## Deploy the dashboard (static SPA → S3 + CloudFront)
 
 The `terraform apply` above also provisions the dashboard's S3 bucket, CloudFront

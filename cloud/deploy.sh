@@ -51,18 +51,27 @@ printf 'window.AEGIS_CONFIG = { apiUrl: "%s", region: "%s", clientId: "%s" };\n'
 aws s3 sync dist "s3://$BUCKET" --delete
 popd >/dev/null
 
-step "Invalidating CloudFront cache"
+step "Invalidating CloudFront cache (dashboard)"
 aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*" >/dev/null
+
+# --- 3b. Publish the public landing page ---------------------------------
+step "Publishing the public landing page"
+SITE_BUCKET="$(terraform -chdir=infra output -raw site_bucket)"
+SITE_DIST="$(terraform -chdir=infra output -raw site_distribution_id)"
+aws s3 sync site "s3://$SITE_BUCKET" --delete
+aws cloudfront create-invalidation --distribution-id "$SITE_DIST" --paths "/*" >/dev/null
 
 # --- 4. Done -------------------------------------------------------------
 URL="$(terraform -chdir=infra output -raw dashboard_url)"
+SITE_URL="$(terraform -chdir=infra output -raw site_url)"
 POOL_ID="$(terraform -chdir=infra output -raw cognito_user_pool_id)"
 CLI_CLIENT="$(terraform -chdir=infra output -raw cognito_cli_client_id)"
 
 printf "\n\033[1;32m✓ Deployed.\033[0m\n"
 cat <<DONE
 
-  Shareable dashboard link:  $URL
+  Public landing page (share with anyone):  $SITE_URL
+  Team dashboard (login-gated):              $URL
 
 Create your login (pick a strong password), then send some spend up:
 

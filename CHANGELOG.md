@@ -24,6 +24,12 @@ First public release, published to npm as `aegis-code` (the command is `aegis`).
 - **Project memory**: `/remember`, `/memory` and `/forget` manage `.aegis/memory.md`, which is appended to every session's system prompt.
 - **Context-cost tracking**: context size in the status bar, `/context` for what each request costs to re-read it, and a one-time nudge past 150k tokens.
 - **Session history**: `aegis sessions` and `aegis spend --by session`.
+- **Aegis for Claude Code**: `aegis cc install` adds a cost status line and a PreToolUse budget guard (warns at 80%, denies tools with a wrap-up instruction at the cap, always fails open). `aegis cc spend` prices every Claude Code transcript at API list prices, merging subagent files and counting each response once. `aegis cc budget`, `status` and `uninstall`.
+- **Plan, then pay**: `--plan` / `/plan` has the agent investigate read-only and present a plan with an estimated cost to approve with auto-edit, approve with review, or keep refining.
+- **Loop guard**: pauses the agent when the same call fails three times in a row or repeats five times in a short span.
+- **`/undo`** restores files changed since your last prompt via SDK file checkpoints; **`--effort`** / `/effort` sets reasoning effort.
+- **Spend by git branch**: sessions record their branch; `aegis spend --by branch`. Handoffs include the branch and uncommitted diff.
+- **Website, docs and Spend Explorer** (`web/`): a browser tool that reads an Aegis ledger or Claude Code transcripts locally, verifies ledger hash chains, and reprices the same tokens on other models.
 - **Team tier (beta, self-hosted)**: `aegis login`, `sync`, `policy`, `logout`, and a serverless control plane in `cloud/` (Lambda, DynamoDB, Cognito, Terraform) that re-verifies each device's ledger chain before recording spend. Includes an org dashboard.
 
 ### Fixed (before release)
@@ -34,6 +40,7 @@ First public release, published to npm as `aegis-code` (the command is `aegis`).
 - `--budget abc`, `--budget 0` and `--budget $5` silently ran *unbudgeted*. Budgets are now parsed strictly (`$5` is accepted) and invalid values are rejected.
 - Two sessions finishing a turn at the same moment could fork the ledger's hash chain. Appends now run under an advisory lock.
 - Ctrl+C could leave the process hanging on the engine subprocess. Exiting now closes it and prints the session's cost and a resume command.
+- Sessions didn't set a permission mode, so the engine could start in `auto` mode, where a classifier approves tool calls and Aegis's prompts never appear. Manual approval is now explicit.
 - The price table was out of date. It now covers Claude Opus 5.5 and 5, Sonnet 5.5 and 5, Haiku 5.5, and Fable 5.2 and 5.1, with their published cache-read rates.
 
 [Unreleased]: https://github.com/sarthwa8/aegis/compare/v0.1.0...HEAD

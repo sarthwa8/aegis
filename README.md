@@ -1,8 +1,13 @@
 <h1 align="center">Aegis</h1>
 
 <p align="center">
-  <strong>A coding agent for your terminal with a budget it actually respects.</strong><br>
-  Live spend meter · budget caps that end with a summary, not a half-written file · honest estimates before you run.
+  <strong>Spend control for AI coding agents.</strong><br>
+  A terminal coding agent with a budget it actually respects, plus a cost meter and budget cap for Claude Code.
+</p>
+<p align="center">
+  <a href="https://sarthwa8.github.io/aegis/">Website</a> ·
+  <a href="https://sarthwa8.github.io/aegis/docs/">Docs</a> ·
+  <a href="https://sarthwa8.github.io/aegis/explorer/">Spend Explorer</a>
 </p>
 
 <p align="center">
@@ -30,7 +35,16 @@ Aegis is an interactive coding agent, built on the [Claude Agent SDK](https://co
 npx aegis-code demo
 ```
 
-No API key needed. The demo is a scripted agent, but everything around it is real: the meter, the budget governor, the permission prompts and the `/budget` recovery.
+No API key needed. The demo is a scripted agent, but everything around it is real: plan approval, the meter, the budget governor, the permission prompts, the handoff and the `/budget` recovery.
+
+## Use Claude Code? Keep it.
+
+```bash
+npx aegis-code cc spend              # what your Claude Code sessions cost, at API prices
+npm i -g aegis-code && aegis cc install --budget 2
+```
+
+`aegis cc install` adds a status line to Claude Code (session cost, context size, budget bar) and a `PreToolUse` hook that warns once at 80% and, at the cap, denies tool calls with an instruction to wrap up and summarize. It backs up your settings, leaves your own hooks alone, fails open if anything goes wrong, and `aegis cc uninstall` removes it cleanly.
 
 ## Install
 
@@ -72,7 +86,13 @@ aegis estimate  ·  claude-opus-5-5
 
 The ceilings are arithmetic on how the API actually bills (every turn re-sends the history). "Typical" is the median and p90 of *your own* past sessions in this project. You get both, clearly labeled, and never a single made-up number.
 
-**A spend ledger you can trust.** Every turn is appended to `~/.aegis/ledger.jsonl`. Each record is SHA-256 hash-chained to the one before it, so an edited or reordered record is detectable, and `aegis doctor` checks the chain. `aegis spend --by project|model|day` reports on it. Nothing leaves your machine.
+**See the plan, and its price, before anything changes.** `aegis --plan` (or `/plan`) has the agent investigate read-only and then propose a plan with an estimate of what carrying it out will cost. Approve it with auto-edit, approve it with edit-by-edit review, or keep planning.
+
+**A loop guard for stuck agents.** When the same call fails three times in a row, or repeats five times in a short span, Aegis pauses the agent and tells you why, before a stuck retry loop re-reads a growing context over and over.
+
+**Undo and effort.** `/undo` restores the files the agent changed since your last prompt (via the engine's file checkpoints). `--effort low` or `/effort low` trades reasoning depth for cost on routine work.
+
+**A spend ledger you can trust.** Every turn is appended to `~/.aegis/ledger.jsonl`. Each record is SHA-256 hash-chained to the one before it, so an edited or reordered record is detectable, and `aegis doctor` checks the chain. `aegis spend --by project|model|day|session|branch` reports on it; `--by branch` answers "what did this feature cost in agent spend". The [Spend Explorer](https://sarthwa8.github.io/aegis/explorer/) charts it in your browser without uploading anything. Nothing leaves your machine.
 
 **Permission prompts you can actually evaluate.** Edits show a line diff before you approve them. Shell commands are flagged when they look dangerous: `rm -rf`, `curl … | sh`, `sudo`, force-push, `chmod 777`, writes outside the project, reads of `$ANTHROPIC_*`. Choose allow once, always allow (saved to `.claude/settings.local.json`), or deny with a reason the agent sees.
 
@@ -98,12 +118,15 @@ One-shot mode is read-only unless you pass `--allow-write`. It exits `0` on succ
 
 | Command | What it does |
 |---|---|
-| `aegis` | Interactive session. `--budget <usd>`, `-m <model>`, `-c` to continue the last session here, `-r <id>` to resume one. |
+| `aegis` | Interactive session. `--budget <usd>`, `-m <model>`, `--plan`, `--effort <level>`, `-c` to continue the last session here, `-r <id>` to resume one. |
 | `aegis -p "<prompt>"` | One prompt, non-interactive. `--allow-write`, `--json`, `--budget`. |
 | `aegis demo` | The scripted tour. No key, no cost. |
 | `aegis estimate "<task>"` | Worst case, with-caching and typical cost. No API call. `--max-turns`, `--json`. |
 | `aegis --pickup` | Start a fresh session from the newest open handoff in this project. |
-| `aegis spend` | Spend from your ledger. `--by project\|model\|day\|session`, `--days 7`, `--json`. |
+| `aegis spend` | Spend from your ledger. `--by project\|model\|day\|session\|branch`, `--days 7`, `--json`. |
+| `aegis cc install` | Cost status line and budget guard for Claude Code. `--budget`, `--force`, `--project`. |
+| `aegis cc spend` | What your Claude Code sessions cost at API prices. `--days`, `--json`. |
+| `aegis cc budget` | Show or set the Claude Code per-session cap (`off` removes it). Also `cc status`, `cc uninstall`. |
 | `aegis sessions` | Past sessions here with their cost and turns. `--all` for every project. |
 | `aegis handoffs` | Handoff notes in this project. `--show` prints the newest. |
 | `aegis models` | Every model Aegis can price, with per-token rates. |
@@ -111,7 +134,7 @@ One-shot mode is read-only unless you pass `--allow-write`. It exits `0` on succ
 | `aegis doctor` | Checks credentials, config, and the integrity of your spend data. |
 | `aegis gc` | Quarantines corrupt ledger lines (e.g. after a crash mid-write). |
 
-Inside a session: `/cost`, `/budget <usd>`, `/context`, `/handoff [note]`, `/pickup`, `/remember <note>`, `/memory`, `/forget <n>`, `/model [name]`, `/resume [n]`, `/help`, `/quit`. **Esc** interrupts the agent; **Ctrl+C** exits and prints the session's cost and how to resume it.
+Inside a session: `/cost`, `/budget <usd>`, `/plan [off]`, `/effort [level]`, `/undo`, `/context`, `/handoff [note]`, `/pickup`, `/remember <note>`, `/memory`, `/forget <n>`, `/loopguard on|off`, `/model [name]`, `/resume [n]`, `/help`, `/quit`. **Esc** interrupts the agent; **Ctrl+C** exits and prints the session's cost and how to resume it.
 
 ## Configuration
 
@@ -153,7 +176,9 @@ src/session/   the only code that touches raw SDK messages; translates them into
                runs the permission bridge, recovers from crashes by resuming the session
 src/cost/      pure TypeScript, no SDK or UI imports — pricing, the live meter, the budget
                governor, estimates, the hash-chained ledger
+src/claudecode/ Claude Code integration — transcript pricing, the status line, the budget guard hook
 cloud/         the optional team control plane (Lambda + DynamoDB + Cognito, Terraform)
+web/           the website, docs and Spend Explorer (Next.js, static export; pricing synced from src/)
 ```
 
 The cost layer is fully unit-tested, including multi-process ledger appends and resumed-session cost reconciliation. CI runs on Linux, macOS and Windows.

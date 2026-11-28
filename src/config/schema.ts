@@ -24,6 +24,8 @@ export const ConfigSchema = z.object({
   // The load-bearing field: a positive dollar amount or nothing. Never 0,
   // never a string, never NaN — those would silently disable budgeting.
   defaultBudgetUsd: z.number().positive().optional(),
+  /** Per-session cap the Claude Code guard hook enforces. */
+  claudeCodeBudgetUsd: z.number().positive().optional(),
 });
 export type AegisConfig = z.infer<typeof ConfigSchema>;
 

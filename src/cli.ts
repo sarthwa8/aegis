@@ -12,8 +12,15 @@ Examples:
   $ aegis estimate "add rate limiting"   worst-case and typical cost, no API call
   $ aegis spend --by day --days 7        what you spent this week
   $ aegis demo                           see it work — no API key, no cost
+  $ aegis cc install --budget 2          use Claude Code? add a cost status line and budget cap
+  $ aegis cc spend                       what your Claude Code sessions cost at API prices
 
 Docs: https://github.com/sarthwa8/aegis`;
+
+// Commands Claude Code runs as hooks. They must never exit 2: for a PreToolUse
+// hook that means "block this tool call", so a typo in ~/.aegis/config.json
+// would otherwise stop every Claude Code session cold.
+const HOOK_MODE = process.argv[2] === "cc" && (process.argv[3] === "guard" || process.argv[3] === "statusline");
 
 async function main(): Promise<void> {
   loadPricingOverrides();
@@ -22,11 +29,14 @@ async function main(): Promise<void> {
   try {
     config = loadConfig();
   } catch (err) {
-    if (err instanceof ConfigError) {
+    if (HOOK_MODE) {
+      config = {};
+    } else if (err instanceof ConfigError) {
       console.error(`\nConfiguration error: ${err.message}\nFix or delete the file, or run \`aegis doctor\`.\n`);
       process.exit(2);
+    } else {
+      throw err;
     }
-    throw err;
   }
   const program = new Command();
 
@@ -159,6 +169,54 @@ async function main(): Promise<void> {
       process.exit(runConfigUnset(key));
     });
 
+  // --- Aegis for Claude Code ---
+  const cc = program
+    .command("cc")
+    .description("Aegis for Claude Code: cost status line, per-session budget guard, spend report");
+  cc.action(async () => {
+    const { runCcStatus } = await import("./claudecode/commands.js");
+    process.exit(runCcStatus());
+  });
+  cc.command("install")
+    .description("add the status line and budget guard to Claude Code's settings")
+    .option("--budget <usd>", "per-session budget for Claude Code", parseUsd)
+    .option("--force", "replace an existing status line")
+    .option("--project", "write .claude/settings.local.json in this project instead")
+    .action(async (opts, cmd) => {
+      const { runCcInstall } = await import("./claudecode/commands.js");
+      // --budget is also a root option, so read it merged with globals.
+      process.exit(runCcInstall({ ...opts, budget: cmd.optsWithGlobals().budget }));
+    });
+  cc.command("uninstall")
+    .description("remove Aegis from Claude Code's settings")
+    .option("--project", "edit .claude/settings.local.json in this project instead")
+    .action(async (opts) => {
+      const { runCcUninstall } = await import("./claudecode/commands.js");
+      process.exit(runCcUninstall(opts));
+    });
+  cc.command("budget [usd]")
+    .description("show or set the per-session budget (`off` removes it)")
+    .action(async (usd) => {
+      const { runCcBudget } = await import("./claudecode/commands.js");
+      process.exit(runCcBudget(usd));
+    });
+  cc.command("spend")
+    .description("what your Claude Code sessions cost, at API list prices")
+    .option("--days <n>", "look back N days", parsePositiveInt, 30)
+    .option("--json", "machine-readable output")
+    .action(async (opts, cmd) => {
+      const { runCcSpend } = await import("./claudecode/commands.js");
+      process.exit(runCcSpend({ days: opts.days, json: Boolean(cmd.optsWithGlobals().json) }));
+    });
+  cc.command("statusline", { hidden: true }).action(async () => {
+    const { runCcStatusline } = await import("./claudecode/commands.js");
+    process.exit(await runCcStatusline());
+  });
+  cc.command("guard", { hidden: true }).action(async () => {
+    const { runCcGuard } = await import("./claudecode/commands.js");
+    process.exit(await runCcGuard());
+  });
+
   program
     .command("doctor")
     .description("check your environment and the integrity of your spend data")
@@ -219,6 +277,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
+  if (HOOK_MODE) process.exit(0);
   console.error(err instanceof Error ? err.message : String(err));
   process.exit(1);
 });

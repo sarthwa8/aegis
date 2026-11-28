@@ -5,13 +5,24 @@ import { readRecords, aggregate, todaySpend } from "./cost/ledger.js";
 import { LEDGER_FILE, PRICING_FILE } from "./config/paths.js";
 import { formatUSD, knownModels, resolveRate } from "./cost/pricing.js";
 import { approxTokens, ceilings, typicalFromLedger } from "./cost/estimate.js";
+import { loadSessions } from "./session/store.js";
+import { listHandoffs } from "./handoff.js";
+import fs from "node:fs";
+import path from "node:path";
 
 const dim = (s: string) => (process.stdout.isTTY ? `\x1b[2m${s}\x1b[0m` : s);
 const bold = (s: string) => (process.stdout.isTTY ? `\x1b[1m${s}\x1b[0m` : s);
 
-export function runSpendReport(opts: { by: "project" | "model" | "day"; days?: number; json?: boolean }): number {
+export function runSpendReport(opts: { by: "project" | "model" | "day" | "session"; days?: number; json?: boolean }): number {
   const records = readRecords(LEDGER_FILE);
   const rows = aggregate(records, { by: opts.by, sinceDays: opts.days });
+  if (opts.by === "session") {
+    const prompts = new Map(loadSessions().map((s) => [s.sessionId, s.firstPrompt]));
+    for (const row of rows) {
+      const p = prompts.get(row.key);
+      if (p) row.key = `${oneLine(p, 40)} · ${row.key.slice(0, 8)}`;
+    }
+  }
   const total = rows.reduce((sum, r) => sum + r.costUsd, 0);
 
   if (opts.json) {
@@ -27,7 +38,7 @@ export function runSpendReport(opts: { by: "project" | "model" | "day"; days?: n
     return 0;
   }
 
-  const label = opts.by === "project" ? "Project" : opts.by === "model" ? "Model" : "Day";
+  const label = { project: "Project", model: "Model", day: "Day", session: "Session" }[opts.by];
   const keyWidth = Math.min(60, Math.max(label.length, ...rows.map((r) => r.key.length)));
   const fit = (s: string) => (s.length > keyWidth ? "…" + s.slice(s.length - keyWidth + 1) : s);
 
@@ -106,6 +117,70 @@ export function suggestBudget(cachedCeilingUsd: number, p90Usd?: number): string
   const steps = [0.25, 0.5, 1, 2, 3, 5, 10, 20, 50];
   const pick = steps.find((s) => s >= basis) ?? Math.ceil(basis);
   return Number.isInteger(pick) ? String(pick) : pick.toFixed(2);
+}
+
+export function runSessions(opts: { cwd: string; all?: boolean; limit: number; json?: boolean }): number {
+  const records = readRecords(LEDGER_FILE);
+  const spend = new Map<string, { cost: number; turns: number }>();
+  for (const r of records) {
+    const s = spend.get(r.sessionId) ?? { cost: 0, turns: 0 };
+    s.cost += r.costUsd;
+    s.turns += 1;
+    spend.set(r.sessionId, s);
+  }
+  const rows = loadSessions()
+    .filter((s) => opts.all || s.cwd === opts.cwd)
+    .sort((a, b) => Date.parse(b.lastActive) - Date.parse(a.lastActive))
+    .slice(0, opts.limit)
+    .map((s) => ({ ...s, costUsd: spend.get(s.sessionId)?.cost ?? 0, turns: spend.get(s.sessionId)?.turns ?? 0 }));
+
+  if (opts.json) {
+    console.log(JSON.stringify(rows, null, 2));
+    return 0;
+  }
+  if (rows.length === 0) {
+    console.log(opts.all ? "No sessions yet." : "No sessions in this directory yet. `aegis sessions --all` lists every project.");
+    return 0;
+  }
+  console.log("");
+  console.log(bold(`${"When".padEnd(16)}   ${"Cost".padStart(9)}   ${"Turns".padStart(5)}   Task`));
+  for (const s of rows) {
+    const when = new Date(s.lastActive).toISOString().replace("T", " ").slice(0, 16);
+    const where = opts.all ? dim(`  ${path.basename(s.cwd)}`) : "";
+    const flag = s.interrupted ? dim("  (ended mid-task)") : "";
+    console.log(`${when}   ${formatUSD(s.costUsd).padStart(9)}   ${String(s.turns).padStart(5)}   ${oneLine(s.firstPrompt, 60)}${where}${flag}`);
+  }
+  console.log(dim(`\nResume one with full context: aegis --resume <id>   ·   ids: aegis sessions --json`));
+  return 0;
+}
+
+export function runHandoffs(opts: { cwd: string; show?: boolean }): number {
+  const all = listHandoffs(opts.cwd);
+  if (opts.show) {
+    const latest = all[0];
+    if (!latest) {
+      console.error("No handoffs in this project yet. Inside a session, /handoff writes one.");
+      return 1;
+    }
+    process.stdout.write(fs.readFileSync(latest.file, "utf8").replace(/^<!-- aegis:handoff[^\n]*-->\n/, ""));
+    return 0;
+  }
+  if (all.length === 0) {
+    console.log("No handoffs in this project yet. Inside a session, /handoff writes one; a budget stop writes one automatically.");
+    return 0;
+  }
+  console.log("");
+  for (const h of all.slice(0, 20)) {
+    const when = new Date(h.mtimeMs).toISOString().replace("T", " ").slice(0, 16);
+    console.log(`${h.open ? "● open     " : dim("○ picked up")}  ${when}  ${oneLine(h.title, 60)}  ${dim(path.relative(opts.cwd, h.file))}`);
+  }
+  console.log(dim("\nContinue the newest open one: aegis --pickup   ·   print it: aegis handoffs --show"));
+  return 0;
+}
+
+function oneLine(s: string, max: number): string {
+  const flat = s.replace(/\s+/g, " ").trim();
+  return flat.length > max ? flat.slice(0, max - 1) + "…" : flat;
 }
 
 function money(n: number): string {

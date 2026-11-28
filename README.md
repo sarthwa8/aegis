@@ -86,6 +86,14 @@ aegis -p "summarize what changed in src/ since main" --budget 0.25 --json
 
 One-shot mode is read-only unless you pass `--allow-write`. It exits `0` on success, `1` on error and **`3` when the budget stopped the run**, so a CI job can gate on spend. `--json` prints `{ result, costUsd, budgetExhausted, turns, sessionId, … }`.
 
+**Handoffs instead of lost context.** When the budget stops a session, Aegis writes a note to `.aegis/handoffs/`: why it stopped, what it cost, the agent's own done/not-done summary, the files it changed and the commands it ran. `/handoff [note]` writes one whenever you like, and if you quit after the agent changed files, one is written for you. Then `aegis --pickup` (or `/pickup`) starts a **fresh** session from the newest note. That's a one-page brief instead of `--resume`, which re-reads the entire earlier transcript on every turn and pays for it each time. It also works for handing a task to a teammate: the note is plain markdown.
+
+**Project memory.** `/remember use pnpm, never npm` saves a note to `.aegis/memory.md` that every future session in the project follows. `/memory` lists the notes and `/forget 2` removes one. Memory is plain markdown you can edit or commit, and it's kept short on purpose: every request pays to read it.
+
+**Know what your context costs.** The status bar shows how big the conversation has grown (`ctx 84k`). `/context` turns that into money: what each request costs to re-read it, from the prompt cache and without. Past 150k tokens Aegis suggests a handoff, because by then a fresh session is usually the cheaper way to continue.
+
+**Session history.** `aegis sessions` lists past sessions in a project with what each cost. `aegis spend --by session` and `aegis handoffs` cover the rest.
+
 ## Commands
 
 | Command | What it does |
@@ -94,13 +102,16 @@ One-shot mode is read-only unless you pass `--allow-write`. It exits `0` on succ
 | `aegis -p "<prompt>"` | One prompt, non-interactive. `--allow-write`, `--json`, `--budget`. |
 | `aegis demo` | The scripted tour. No key, no cost. |
 | `aegis estimate "<task>"` | Worst case, with-caching and typical cost. No API call. `--max-turns`, `--json`. |
-| `aegis spend` | Spend from your ledger. `--by project\|model\|day`, `--days 7`, `--json`. |
+| `aegis --pickup` | Start a fresh session from the newest open handoff in this project. |
+| `aegis spend` | Spend from your ledger. `--by project\|model\|day\|session`, `--days 7`, `--json`. |
+| `aegis sessions` | Past sessions here with their cost and turns. `--all` for every project. |
+| `aegis handoffs` | Handoff notes in this project. `--show` prints the newest. |
 | `aegis models` | Every model Aegis can price, with per-token rates. |
 | `aegis config` | Show settings. `aegis config set budget 2`, `aegis config set model claude-sonnet-5-5`, `aegis config unset budget`. |
 | `aegis doctor` | Checks credentials, config, and the integrity of your spend data. |
 | `aegis gc` | Quarantines corrupt ledger lines (e.g. after a crash mid-write). |
 
-Inside a session: `/cost`, `/budget <usd>`, `/model [name]`, `/resume [n]`, `/clear`, `/help`, `/quit`. **Esc** interrupts the agent; **Ctrl+C** exits and prints the session's cost and how to resume it.
+Inside a session: `/cost`, `/budget <usd>`, `/context`, `/handoff [note]`, `/pickup`, `/remember <note>`, `/memory`, `/forget <n>`, `/model [name]`, `/resume [n]`, `/help`, `/quit`. **Esc** interrupts the agent; **Ctrl+C** exits and prints the session's cost and how to resume it.
 
 ## Configuration
 
@@ -122,11 +133,11 @@ If a team wants one view of what its agents cost, `cloud/` contains a serverless
 
 ## Privacy
 
-No telemetry. The CLI talks to the model provider you configure and nothing else. Your ledger, sessions and settings live in `~/.aegis/`. The team tier is opt-in and receives only what you explicitly `aegis sync`.
+No telemetry. The CLI talks to the model provider you configure and nothing else. Your ledger, sessions and settings live in `~/.aegis/`; handoffs and project memory live in your project's `.aegis/` folder (add it to `.gitignore`, or commit it to share with your team). The team tier is opt-in and receives only what you explicitly `aegis sync`.
 
 ## FAQ
 
-**How is this different from Claude Code?** Aegis runs on the Claude Agent SDK, so the agent loop, tools and permissions come from the same engine. The difference is everything around cost: the live meter, the wrap-up-then-halt budget, estimates, the verifiable ledger, and exit codes for CI. Aegis is an independent project and not an Anthropic product.
+**How is this different from Claude Code?** Aegis runs on the Claude Agent SDK, so the agent loop, tools and permissions come from the same engine. The difference is everything around cost and continuity: the live meter, the wrap-up-then-halt budget, estimates, handoffs and `--pickup` (continue cheaply instead of re-reading a transcript), project memory, context-cost tracking, the verifiable ledger, and exit codes for CI. Aegis is an independent project and not an Anthropic product.
 
 **Are the numbers exact?** They are the engine's own cost estimates, reconciled turn by turn, and they track closely. Your Anthropic Console invoice is the billing record of truth.
 

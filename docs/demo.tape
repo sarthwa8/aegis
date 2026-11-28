@@ -11,7 +11,7 @@ Set TypingSpeed 55ms
 Set Theme { "name": "aegis", "background": "#14110B", "foreground": "#EDE5D0", "cursor": "#D6AF5C", "selection": "#3A3122", "black": "#14110B", "red": "#E7614E", "green": "#66C07B", "yellow": "#E7A445", "blue": "#5B8DD6", "magenta": "#C08AD0", "cyan": "#D6AF5C", "white": "#EDE5D0", "brightBlack": "#7C7259", "brightRed": "#F07A68", "brightGreen": "#7FD192", "brightYellow": "#F0B860", "brightBlue": "#7AA6E6", "brightMagenta": "#D3A2E0", "brightCyan": "#EDCB79", "brightWhite": "#FFFFFF" }
 
 Hide
-Type `alias aegis="node $(pwd)/dist/cli.js" && export HOME=$(mktemp -d) && mkdir -p /tmp/acme-api && cd /tmp/acme-api && PS1='\[\e[38;5;245m\]~/acme-api\[\e[0m\] $ ' && clear`
+Type `alias aegis="node '$(pwd)/dist/cli.js'" && export HOME=$(mktemp -d) && mkdir -p /tmp/acme-api && cd /tmp/acme-api && PS1='\[\e[38;5;245m\]~/acme-api\[\e[0m\] $ ' && clear`
 Enter
 Sleep 500ms
 Show
@@ -28,7 +28,7 @@ Sleep 6200ms
 Enter
 Sleep 3600ms
 Enter
-Sleep 7500ms
+Sleep 8500ms
 Type "now fix signup.test.ts too"
 Sleep 400ms
 Enter

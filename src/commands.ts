@@ -15,11 +15,24 @@ export interface CommandContext {
   listSessions: () => { sessionId: string; firstPrompt: string; lastActive: string }[];
   resume: (sessionId: string) => void;
   quit: () => void;
+  /** Project features; absent in contexts that can't write to the project. */
+  project?: ProjectCommands;
+}
+
+export interface ProjectCommands {
+  handoff: (note?: string) => string[];
+  pickup: () => { lines: string[]; prompt?: string };
+  remember: (note: string) => string[];
+  memory: () => string[];
+  forget: (n: number) => string[];
+  context: () => string[];
 }
 
 export interface CommandResult {
   lines: string[];
   handled: boolean;
+  /** A prompt to send to the agent as if the user typed it. */
+  send?: string;
 }
 
 const HELP = [
@@ -29,8 +42,15 @@ const HELP = [
   "  /model [name]      show or switch the model",
   "  /cost              show session spend",
   "  /budget <usd>      set or raise the session budget",
-  "  /clear             start a fresh conversation",
-  "  /resume [n]        list recent sessions, or resume the n-th",
+  "  /context           context size and what each request costs to re-read it",
+  "",
+  "  /handoff [note]    write a handoff note: what's done, what's left, files changed",
+  "  /pickup            continue the latest handoff in this session (cheaper than /resume)",
+  "  /remember <note>   save a note every future session in this project will follow",
+  "  /memory            list saved notes  ·  /forget <n> removes one",
+  "",
+  "  /resume [n]        list recent sessions, or resume the n-th with full context",
+  "  /clear             clear the screen (the agent keeps its context)",
   "  /quit              exit",
   "",
   "  Esc                interrupt the agent mid-turn",
@@ -68,7 +88,7 @@ export async function runCommand(input: string, ctx: CommandContext): Promise<Co
 
     case "clear":
       ctx.clear();
-      return { lines: ["Started a fresh conversation."], handled: true };
+      return { lines: ["Screen cleared. The agent still has its context; /handoff then /pickup starts lean."], handled: true };
 
     case "resume": {
       const sessions = ctx.listSessions();
@@ -88,6 +108,26 @@ export async function runCommand(input: string, ctx: CommandContext): Promise<Co
       return { lines: [`Resuming session from ${new Date(target.lastActive).toLocaleString()}…`], handled: true };
     }
 
+    case "handoff":
+      return project(ctx, (p) => p.handoff(arg || undefined));
+    case "pickup": {
+      if (!ctx.project) return { lines: ["Not available here."], handled: true };
+      const r = ctx.project.pickup();
+      return { lines: r.lines, handled: true, send: r.prompt };
+    }
+    case "remember":
+      if (!arg) return { lines: ['Usage: /remember <note>   e.g. /remember use pnpm, never npm'], handled: true };
+      return project(ctx, (p) => p.remember(arg));
+    case "memory":
+      return project(ctx, (p) => p.memory());
+    case "forget": {
+      const n = parseInt(arg, 10);
+      if (!(n > 0)) return { lines: ["Usage: /forget <n>   (see /memory for numbers)"], handled: true };
+      return project(ctx, (p) => p.forget(n));
+    }
+    case "context":
+      return project(ctx, (p) => p.context());
+
     case "quit":
     case "exit":
       ctx.quit();
@@ -96,4 +136,9 @@ export async function runCommand(input: string, ctx: CommandContext): Promise<Co
     default:
       return { lines: [`Unknown command: /${cmd}. Try /help.`], handled: true };
   }
+}
+
+function project(ctx: CommandContext, fn: (p: ProjectCommands) => string[]): CommandResult {
+  if (!ctx.project) return { lines: ["Not available here."], handled: true };
+  return { lines: fn(ctx.project), handled: true };
 }

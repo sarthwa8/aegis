@@ -14,11 +14,19 @@ export interface PermissionBridgeDeps {
   emit: (event: AppEvent) => void;
   /** True when the budget governor has halted — deny everything. */
   isHalted: () => boolean;
+  /** Told about every denied call, so activity tracking can drop it. */
+  onDenied?: (toolUseId: string | undefined) => void;
 }
 
 export function createCanUseTool(deps: PermissionBridgeDeps): CanUseTool {
   return async (toolName, input, options): Promise<PermissionResult> => {
+    const toolUseId = (options as { toolUseID?: string }).toolUseID;
+    const denied = (message: string): PermissionResult => {
+      deps.onDenied?.(toolUseId);
+      return { behavior: "deny", message };
+    };
     if (deps.isHalted()) {
+      deps.onDenied?.(toolUseId);
       return {
         behavior: "deny",
         message: "Session budget exhausted — tool blocked. Raise the budget with /budget to continue.",
@@ -34,7 +42,7 @@ export function createCanUseTool(deps: PermissionBridgeDeps): CanUseTool {
       const id = nextId();
 
       const onAbort = () => {
-        resolve({ behavior: "deny", message: "Interrupted by user." });
+        resolve(denied("Interrupted by user."));
       };
       options.signal.addEventListener("abort", onAbort, { once: true });
 
@@ -51,7 +59,7 @@ export function createCanUseTool(deps: PermissionBridgeDeps): CanUseTool {
           resolve: (resolution) => {
             options.signal.removeEventListener("abort", onAbort);
             if (resolution.behavior === "deny") {
-              resolve({ behavior: "deny", message: resolution.message });
+              resolve(denied(resolution.message));
               return;
             }
             const result: PermissionResult = {

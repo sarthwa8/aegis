@@ -42,6 +42,7 @@ async function main(): Promise<void> {
     .option("--budget <usd>", "session budget in USD: warn at 80%, wrap up at 100%", parseUsd)
     .option("-c, --continue", "resume the most recent session in this directory")
     .option("-r, --resume <sessionId>", "resume a specific session")
+    .option("--pickup", "start by continuing the latest handoff in this project")
     .option("--allow-write", "one-shot only: allow file edits (default is read-only)")
     .option("--json", "one-shot only: print a JSON result instead of streaming text")
     .option("--debug-json <file>", "append every raw SDK message to a JSONL file")
@@ -72,6 +73,7 @@ async function main(): Promise<void> {
         continueRecent: Boolean(opts.continue),
         resumeSessionId: opts.resume,
         debugJsonFile: opts.debugJson,
+        pickup: Boolean(opts.pickup),
       });
     });
 
@@ -100,12 +102,32 @@ async function main(): Promise<void> {
   program
     .command("spend")
     .description("recorded spend from your local ledger")
-    .addOption(new Option("--by <dimension>", "group by").choices(["project", "model", "day"]).default("project"))
+    .addOption(new Option("--by <dimension>", "group by").choices(["project", "model", "day", "session"]).default("project"))
     .option("--days <n>", "only the last N days", parsePositiveInt)
     .option("--json", "machine-readable output")
     .action(async (opts, cmd) => {
       const { runSpendReport } = await import("./reports.js");
       process.exit(runSpendReport({ by: opts.by, days: opts.days, json: Boolean(cmd.optsWithGlobals().json) }));
+    });
+
+  program
+    .command("sessions")
+    .description("past sessions here, with what each cost")
+    .option("--all", "every project, not just this directory")
+    .option("-n, --limit <n>", "how many to show", parsePositiveInt, 20)
+    .option("--json", "machine-readable output")
+    .action(async (opts, cmd) => {
+      const { runSessions } = await import("./reports.js");
+      process.exit(runSessions({ cwd: process.cwd(), all: opts.all, limit: opts.limit, json: Boolean(cmd.optsWithGlobals().json) }));
+    });
+
+  program
+    .command("handoffs")
+    .description("handoff notes in this project (written by /handoff or a budget stop)")
+    .option("--show", "print the newest one")
+    .action(async (opts) => {
+      const { runHandoffs } = await import("./reports.js");
+      process.exit(runHandoffs({ cwd: process.cwd(), show: opts.show }));
     });
 
   program

@@ -165,7 +165,7 @@ export function sessionSpend(records: LedgerRecord[], sessionId: string): number
 }
 
 export interface AggregateOptions {
-  by: "project" | "model" | "day";
+  by: "project" | "model" | "day" | "session";
   sinceDays?: number;
   projectDir?: string;
 }
@@ -187,7 +187,13 @@ export function aggregate(records: LedgerRecord[], opts: AggregateOptions): Aggr
     if (cutoff !== undefined && Date.parse(rec.ts) < cutoff) continue;
     if (opts.projectDir && rec.projectDir !== opts.projectDir) continue;
     const key =
-      opts.by === "project" ? rec.projectDir : opts.by === "model" ? rec.model : rec.ts.slice(0, 10);
+      opts.by === "project"
+        ? rec.projectDir
+        : opts.by === "model"
+          ? rec.model
+          : opts.by === "session"
+            ? rec.sessionId
+            : rec.ts.slice(0, 10);
     let row = rows.get(key);
     if (!row) {
       row = { key, costUsd: 0, turns: 0, inputTokens: 0, outputTokens: 0 };

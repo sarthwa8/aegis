@@ -16,6 +16,11 @@ import { BudgetGovernor, type BudgetAction, type BudgetStatus } from "../cost/bu
 import type { TokenUsage } from "../cost/pricing.js";
 import type { LedgerRecord } from "../cost/ledger.js";
 import type { MeterSnapshot } from "../cost/meter.js";
+import { resolveRate, formatUSD } from "../cost/pricing.js";
+import { ActivityTracker, type ActivitySnapshot } from "./activity.js";
+
+/** Context size at which Aegis suggests a handoff to start lean. */
+export const CONTEXT_NUDGE_TOKENS = 150_000;
 
 /** The SDK's own hard stop sits this far above the graceful governor. */
 export const BACKSTOP_MULTIPLIER = 1.3;
@@ -27,6 +32,8 @@ export interface AgentSessionOptions {
   carriedOverUsd?: number;
   resumeSessionId?: string;
   settingSources?: ("user" | "project" | "local")[];
+  /** Appended to the Claude Code system prompt (project memory). */
+  systemPromptAppend?: string;
   /** Sink for a per-turn ledger record. */
   onLedgerRecord?: (rec: LedgerRecord) => void;
   /** Raw SDK message tap for --debug-json. */
@@ -48,6 +55,7 @@ export interface SessionLike {
   spentThisRunUsd(): number;
   isHalted(): boolean;
   currentSessionId(): string | undefined;
+  activity(): ActivitySnapshot;
   dispose(): Promise<void>;
 }
 
@@ -63,6 +71,8 @@ export class AgentSession extends EventEmitter implements SessionLike {
   private pendingTurns = 0;
   private backstopStale = false;
   private firstPrompt = "";
+  protected tracker = new ActivityTracker();
+  private contextNudged = false;
 
   constructor(opts: AgentSessionOptions) {
     super();
@@ -163,6 +173,18 @@ export class AgentSession extends EventEmitter implements SessionLike {
     return this.sessionId;
   }
 
+  activity(): ActivitySnapshot {
+    return this.tracker.snapshot();
+  }
+
+  budgetLimitUsd(): number | undefined {
+    return this.opts.budgetUsd;
+  }
+
+  modelName(): string {
+    return this.opts.model;
+  }
+
   async dispose(): Promise<void> {
     this.disposed = true;
     this.queue.end();
@@ -191,6 +213,9 @@ export class AgentSession extends EventEmitter implements SessionLike {
     return createCanUseTool({
       emit: (e) => this.emit_(e),
       isHalted: () => this.isHalted(),
+      onDenied: (id) => {
+        if (id) this.tracker.recordDenied(id);
+      },
     });
   }
 
@@ -202,7 +227,9 @@ export class AgentSession extends EventEmitter implements SessionLike {
       canUseTool,
       includePartialMessages: true,
       settingSources: this.opts.settingSources ?? [],
-      systemPrompt: { type: "preset", preset: "claude_code" },
+      systemPrompt: this.opts.systemPromptAppend
+        ? { type: "preset", preset: "claude_code", append: this.opts.systemPromptAppend }
+        : { type: "preset", preset: "claude_code" },
       stderr: () => {}, // swallow engine stderr so it can't corrupt Ink output
     };
     if (this.sessionId) options.resume = this.sessionId;
@@ -300,14 +327,19 @@ export class AgentSession extends EventEmitter implements SessionLike {
 
   private handleAssistant(msg: Extract<SDKMessage, { type: "assistant" }>): void {
     const content = (msg.message?.content ?? []) as unknown[];
+    const mainAgent = !msg.parent_tool_use_id;
     for (const block of content) {
       const b = block as { type?: string; text?: string; name?: string; id?: string; input?: unknown };
       if (b.type === "text" && b.text) {
+        if (mainAgent) this.tracker.recordText(b.text);
         this.emit_({ type: "assistant-text", text: b.text });
       } else if (b.type === "thinking") {
         const t = (block as { thinking?: string }).thinking;
         if (t) this.emit_({ type: "thinking", text: t });
       } else if (b.type === "tool_use") {
+        if (b.input && typeof b.input === "object") {
+          this.tracker.recordToolUse(b.id ?? "", b.name ?? "tool", b.input as Record<string, unknown>);
+        }
         this.emit_({
           type: "tool-start",
           toolName: b.name ?? "tool",
@@ -321,6 +353,10 @@ export class AgentSession extends EventEmitter implements SessionLike {
       // The SDK delivers one API response as several messages sharing an id and
       // identical usage; keying by id keeps the live meter from double counting.
       this.meter.addUsage(usage, (msg.message as { id?: string } | undefined)?.id);
+      if (mainAgent) {
+        this.tracker.recordUsage(usage);
+        this.maybeNudgeContext();
+      }
       this.emit_({ type: "usage", usage });
       this.checkBudgetMidTurn();
     }
@@ -383,6 +419,20 @@ export class AgentSession extends EventEmitter implements SessionLike {
     if (!this.isBusy()) this.emit_({ type: "session-idle" });
   }
 
+  /** Once per session: a big context makes every turn re-pay for it. */
+  private maybeNudgeContext(): void {
+    const ctx = this.tracker.snapshot().contextTokens;
+    if (this.contextNudged || ctx < CONTEXT_NUDGE_TOKENS) return;
+    this.contextNudged = true;
+    const rate = resolveRate(this.opts.model);
+    const perTurn = rate ? ` (about ${formatUSD((ctx / 1e6) * rate.cacheRead)} per request, even from cache)` : "";
+    this.emit_({
+      type: "notice",
+      level: "warn",
+      text: `Context is ${Math.round(ctx / 1000)}k tokens and every request re-reads it${perTurn}. /handoff then /pickup starts a lean session.`,
+    });
+  }
+
   private checkBudgetMidTurn(): void {
     if (!this.governor) return;
     const actions = this.governor.advance(this.meter.liveSessionCostUsd());
@@ -405,6 +455,7 @@ export class AgentSession extends EventEmitter implements SessionLike {
       } else if (action.type === "halt") {
         this.emit_({ type: "notice", level: "error", text: "Budget exhausted — tools are now blocked. Use /budget to raise the limit." });
         if (this.isBusy()) void this.interrupt();
+        this.emit_({ type: "budget-halted" });
       }
     }
   }

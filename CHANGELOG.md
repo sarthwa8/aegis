@@ -20,6 +20,10 @@ First public release, published to npm as `aegis-code` (the command is `aegis`).
 - **`aegis config`** to set a default budget and model, and **`aegis models`** to list built-in prices.
 - **One-shot mode for scripts and CI**: `aegis -p` is read-only by default. Exit code `3` means the budget stopped the run, and `--json` prints a machine-readable result.
 - **Safer permission prompts**: line diffs for edits, and risk flags for `rm -rf`, `curl | sh`, `sudo`, force-push, `chmod 777`, writes outside the project, and reads of `$ANTHROPIC_*`.
+- **Handoffs**: a budget stop, `/handoff [note]`, or quitting after the agent changed files writes `.aegis/handoffs/*.md` with the reason, cost, the agent's done/not-done summary, files changed and commands run. `aegis --pickup` / `/pickup` continues the newest one in a fresh session, which costs far less than `--resume`. `aegis handoffs` lists them.
+- **Project memory**: `/remember`, `/memory` and `/forget` manage `.aegis/memory.md`, which is appended to every session's system prompt.
+- **Context-cost tracking**: context size in the status bar, `/context` for what each request costs to re-read it, and a one-time nudge past 150k tokens.
+- **Session history**: `aegis sessions` and `aegis spend --by session`.
 - **Team tier (beta, self-hosted)**: `aegis login`, `sync`, `policy`, `logout`, and a serverless control plane in `cloud/` (Lambda, DynamoDB, Cognito, Terraform) that re-verifies each device's ledger chain before recording spend. Includes an org dashboard.
 
 ### Fixed (before release)

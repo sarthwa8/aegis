@@ -19,6 +19,11 @@ import { appendRecord, readRecords, sessionSpend, todaySpend } from "../cost/led
 import { LEDGER_FILE } from "../config/paths.js";
 import { formatUSD, isUnpriced } from "../cost/pricing.js";
 import type { LedgerRecord } from "../cost/ledger.js";
+import { bindProject } from "../projectCommands.js";
+import { latestOpenHandoff } from "../handoff.js";
+import { memoryPrompt, readMemory } from "../memory.js";
+import os from "node:os";
+import path from "node:path";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 export interface ReplOptions {
@@ -28,6 +33,8 @@ export interface ReplOptions {
   continueRecent: boolean;
   resumeSessionId?: string;
   debugJsonFile?: string;
+  /** Start by continuing the latest open handoff. */
+  pickup?: boolean;
 }
 
 export function hasCredentials(): boolean {
@@ -82,6 +89,15 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
     }
   }
   if (resumeId) clearInterrupted(resumeId);
+  const openHandoff = latestOpenHandoff(opts.cwd);
+  if (openHandoff && !resumeId && !opts.pickup) {
+    initialNotices.push(`Open handoff: "${openHandoff.title}". /pickup continues it in a fresh, cheaper session.`);
+  }
+  if (opts.pickup && !openHandoff) {
+    initialNotices.push("No open handoff in this project, so there's nothing to pick up. Starting a normal session.");
+  }
+  const memory = readMemory(opts.cwd);
+  const systemPromptAppend = memoryPrompt(memory);
 
   const debugStream = opts.debugJsonFile
     ? fs.createWriteStream(opts.debugJsonFile, { flags: "a" })
@@ -96,6 +112,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
       carriedOverUsd: carried,
       resumeSessionId: resume,
       settingSources: ["project"],
+      systemPromptAppend,
       onLedgerRecord: (rec: LedgerRecord) => {
         appendRecord(LEDGER_FILE, rec);
         upsertSession({
@@ -123,6 +140,10 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
   );
 
   session.start();
+  const project = bindProject({ dir: opts.cwd, getSession: () => session });
+  const pickup = opts.pickup && openHandoff ? project.commands.pickup() : undefined;
+  if (pickup) initialNotices.push(...pickup.lines);
+  if (memory.length) initialNotices.push(`Project memory: ${memory.length} note${memory.length === 1 ? "" : "s"} loaded (/memory).`);
 
   // Crash-safety: mark the session interrupted if we die mid-turn, and flush
   // the debug stream. getSessionId/isBusy read the *current* session closure.
@@ -140,6 +161,14 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
       todayCostAtStart: todayAtStart,
       onResume,
       initialNotices,
+      project: project.commands,
+      onBudgetHalted: () => {
+        const file = project.writeHandoffNow("budget");
+        return file
+          ? [`Handoff written to ${path.relative(opts.cwd, file)}. Next time: aegis --pickup`]
+          : [];
+      },
+      initialPrompt: pickup?.prompt ? { label: "(continuing the latest handoff)", text: pickup.prompt } : undefined,
     });
 
   // Swap to a resumed session: dispose the current one, rebuild against the
@@ -161,7 +190,12 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
   if (session.isBusy() && id) markInterrupted(id);
   await session.dispose();
   debugStream?.end();
-  printExitSummary(session, opts.model);
+  // The agent changed files and nobody wrote a handoff: leave one behind.
+  let exitHandoff: string | undefined;
+  if (!project.handedOff() && session.activity().filesChanged.length > 0) {
+    exitHandoff = project.writeHandoffNow("exit");
+  }
+  printExitSummary(session, opts.model, exitHandoff && path.relative(opts.cwd, exitHandoff));
   process.exit(0);
 }
 
@@ -170,6 +204,9 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
   const { DemoSession, DEMO_MODEL } = await import("../demo/demoSession.js");
   const session = new DemoSession({ cwd: opts.cwd, stepDelayMs: opts.stepDelayMs });
   session.start();
+  // The demo never writes into your project: its handoffs go to a temp folder.
+  const demoDir = fs.mkdtempSync(path.join(os.tmpdir(), "aegis-demo-"));
+  const project = bindProject({ dir: demoDir, getSession: () => session });
   const app = render(
     React.createElement(App, {
       session,
@@ -178,6 +215,11 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
       todayCostAtStart: 0,
       onResume: () => {},
       demo: true,
+      project: project.commands,
+      onBudgetHalted: () => {
+        const file = project.writeHandoffNow("budget");
+        return file ? [`Handoff written to ${path.relative(demoDir, file)} (demo: in a temp folder). Next time: aegis --pickup`] : [];
+      },
     }),
   );
   await app.waitUntilExit();
@@ -196,13 +238,14 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
   process.exit(0);
 }
 
-function printExitSummary(session: SessionLike, model: string): void {
+function printExitSummary(session: SessionLike, model: string, handoffPath?: string): void {
   const snap = session.meterSnapshot();
   const id = session.currentSessionId();
   if (snap.turns === 0 && !id) return;
   const cost = isUnpriced(model) && snap.sessionCostUsd === 0 ? "unpriced" : formatUSD(session.liveCostUsd());
   const lines = ["", `  Session ${cost} · ${snap.turns} turn${snap.turns === 1 ? "" : "s"} · ${model}`];
-  if (id) lines.push(`  Resume with: aegis --resume ${id}`);
+  if (handoffPath) lines.push(`  Handoff: ${handoffPath}  ·  continue cheaply with: aegis --pickup`);
+  if (id) lines.push(`  Resume with full context: aegis --resume ${id}`);
   console.log(lines.join("\n") + "\n");
 }
 

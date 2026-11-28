@@ -204,4 +204,53 @@ describe("AgentSession message translation", () => {
     // Text still surfaces so the user sees what happened.
     expect(h.events.some((e) => e.type === "assistant-text")).toBe(true);
   });
+
+  it("records activity for handoffs and drops calls the user denied", async () => {
+    const h = makeHarness();
+    h.feed(initMsg);
+    h.feed({
+      type: "assistant",
+      message: { id: "m1", role: "assistant", content: [{ type: "tool_use", id: "tu-edit", name: "Edit", input: { file_path: "src/a.ts" } }] },
+      parent_tool_use_id: null,
+      session_id: "sess-123",
+    });
+    const canUseTool = (h.session as unknown as { makeCanUseTool: () => (n: string, i: unknown, o: unknown) => Promise<unknown> }).makeCanUseTool();
+    const pending = canUseTool("Edit", { file_path: "src/a.ts" }, { signal: new AbortController().signal, toolUseID: "tu-edit" });
+    const req = h.events.find((e) => e.type === "permission-request");
+    if (req?.type !== "permission-request") throw new Error("no permission request");
+    req.request.resolve({ behavior: "deny", message: "no" });
+    await pending;
+    expect(h.session.activity().filesChanged).toEqual([]);
+  });
+
+  it("ignores subagent text and usage when tracking the main conversation", () => {
+    const h = makeHarness();
+    h.feed(initMsg);
+    h.feed({ ...assistantMsg("main says hi", { input_tokens: 5_000, output_tokens: 10 }, "m1") });
+    h.feed({ ...assistantMsg("subagent chatter", { input_tokens: 90_000, output_tokens: 10 }, "m2"), parent_tool_use_id: "tu-task" });
+    expect(h.session.activity()).toMatchObject({ lastAgentText: "main says hi", contextTokens: 5_000 });
+  });
+
+  it("emits budget-halted once the wrap-up turn ends", () => {
+    const h = makeHarness(0.05);
+    h.feed(initMsg);
+    h.feed(assistantMsg("expensive", { input_tokens: 55_000, output_tokens: 0 }));
+    h.feed(resultMsg(0.055));
+    expect(h.events.filter((e) => e.type === "budget-halted")).toHaveLength(1);
+  });
+
+  it("nudges once when the context gets expensive to re-read", () => {
+    const h = makeHarness();
+    h.feed(initMsg);
+    h.feed(assistantMsg("big", { input_tokens: 2_000, cache_read_input_tokens: 160_000, output_tokens: 10 }, "m1"));
+    h.feed(assistantMsg("bigger", { input_tokens: 2_000, cache_read_input_tokens: 170_000, output_tokens: 10 }, "m2"));
+    const nudges = h.events.filter((e) => e.type === "notice" && /Context is \d+k tokens/.test(e.text));
+    expect(nudges).toHaveLength(1);
+  });
+
+  it("passes project memory to the engine as a system-prompt addition", () => {
+    const session = new AgentSession({ model: "claude-haiku-4-5", cwd: "/tmp/x", systemPromptAppend: "# Project memory\n- use pnpm" });
+    const opts = (session as unknown as { buildOptions: () => { systemPrompt: unknown } }).buildOptions();
+    expect(opts.systemPrompt).toEqual({ type: "preset", preset: "claude_code", append: "# Project memory\n- use pnpm" });
+  });
 });

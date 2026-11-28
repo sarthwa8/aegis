@@ -9,6 +9,8 @@ Budget-governed coding agent CLI on the Claude Agent SDK (TypeScript + Ink). Pub
 - `src/ui/App.tsx` owns the single `useInput` hook and depends on the `SessionLike` interface, not on `AgentSession`; dialogs are presentational.
 - `src/demo/demoSession.ts` subclasses `AgentSession` and feeds it synthetic SDK messages, so the demo exercises the production meter/governor/permission paths. Keep it that way rather than faking the UI.
 
+- Handoffs (`src/handoff.ts`) and memory (`src/memory.ts`) are pure-ish file modules; `src/projectCommands.ts` binds them to a session and a directory (the project, or a temp dir in the demo). Activity for handoffs comes from `src/session/activity.ts`, fed by `AgentSession`; denied tool calls are subtracted via `createCanUseTool`'s `onDenied`.
+
 ## Commands
 
 - `npm run dev` (tsx), `npm test` (vitest), `npm run typecheck`, `npm run build` (tsup), `npm run demo`.

@@ -10,7 +10,7 @@ import type {
 import { StatusLine } from "./StatusLine.js";
 import { PermissionPrompt, PERMISSION_CHOICES } from "./PermissionPrompt.js";
 import { QuestionPrompt } from "./QuestionPrompt.js";
-import { runCommand } from "../commands.js";
+import { runCommand, type ProjectCommands } from "../commands.js";
 import { isUnpriced, formatUSD } from "../cost/pricing.js";
 import { AEGIS_NAME, AEGIS_VERSION } from "../version.js";
 
@@ -32,10 +32,16 @@ export interface AppProps {
   initialNotices?: string[];
   /** Scripted demo: different banner and prompt hint. */
   demo?: boolean;
+  /** Handoff / pickup / memory commands for this project. */
+  project?: ProjectCommands;
+  /** Called when the budget halts the session; returns lines to show. */
+  onBudgetHalted?: () => string[];
+  /** Sent once on mount, shown in the transcript as `label`. */
+  initialPrompt?: { label: string; text: string };
 }
 
 export function App(props: AppProps): React.ReactElement {
-  const { session, cwd, todayCostAtStart, onResume, initialNotices, demo } = props;
+  const { session, cwd, todayCostAtStart, onResume, initialNotices, demo, project, onBudgetHalted, initialPrompt } = props;
   const { exit } = useApp();
 
   const [items, setItems] = useState<TranscriptItem[]>([]);
@@ -51,6 +57,7 @@ export function App(props: AppProps): React.ReactElement {
   const [sessionCost, setSessionCost] = useState(session.liveCostUsd());
   const [runCost, setRunCost] = useState(0);
   const [budget, setBudget] = useState(session.budgetStatus());
+  const [contextTokens, setContextTokens] = useState(0);
 
   const [permission, setPermission] = useState<PermissionRequest | null>(null);
   const [permSelected, setPermSelected] = useState(0);
@@ -72,6 +79,7 @@ export function App(props: AppProps): React.ReactElement {
     setSessionCost(session.liveCostUsd());
     setRunCost(session.spentThisRunUsd());
     setBudget(session.budgetStatus());
+    setContextTokens(session.activity().contextTokens);
   };
 
   // Startup banner (once).
@@ -89,7 +97,9 @@ export function App(props: AppProps): React.ReactElement {
     for (const note of initialNotices ?? []) {
       banner.push({ id: nextId(), kind: "notice", text: note, level: "warn" });
     }
+    if (initialPrompt) banner.push({ id: nextId(), kind: "user", text: initialPrompt.label });
     setItems(banner);
+    if (initialPrompt && session.send(initialPrompt.text)) setMode("busy");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -143,6 +153,9 @@ export function App(props: AppProps): React.ReactElement {
           pushItem("notice", e.text, e.level);
           refreshCost();
           break;
+        case "budget-halted":
+          for (const line of onBudgetHalted?.() ?? []) pushItem("notice", line, "info");
+          break;
         case "session-error":
           pushItem("notice", `Session error: ${e.message}`, "error");
           setMode("idle");
@@ -191,6 +204,7 @@ export function App(props: AppProps): React.ReactElement {
           return sessionLister();
         },
         resume: (sessionId) => onResume(sessionId),
+        project,
         quit: () => {
           void session.dispose().then(() => exit());
         },
@@ -198,6 +212,7 @@ export function App(props: AppProps): React.ReactElement {
       if (result.handled) {
         for (const line of result.lines) pushItem("notice", line, "info");
       }
+      if (result.send && session.send(result.send)) setMode("busy");
       return;
     }
 
@@ -309,6 +324,7 @@ export function App(props: AppProps): React.ReactElement {
           budget={budget}
           busy={mode === "busy"}
           unpriced={unpriced}
+          contextTokens={contextTokens}
         />
       </Box>
 

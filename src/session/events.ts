@@ -49,4 +49,6 @@ export type AppEvent =
   | { type: "status"; text: string }
   | { type: "notice"; text: string; level: "info" | "warn" | "error" }
   | { type: "session-error"; message: string }
-  | { type: "session-idle" };
+  | { type: "session-idle" }
+  /** The budget governor just halted the session (after the wrap-up turn). */
+  | { type: "budget-halted" };

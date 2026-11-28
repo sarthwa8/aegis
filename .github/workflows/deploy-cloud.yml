@@ -43,7 +43,7 @@ jobs:
           npm ci
           npm run build
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
 
       - name: Terraform apply
         working-directory: cloud/infra

@@ -20,7 +20,7 @@ export interface PermissionRequest {
 }
 
 export type PermissionResolution =
-  | { behavior: "allow"; updatedInput: Record<string, unknown>; persist?: boolean }
+  | { behavior: "allow"; updatedInput: Record<string, unknown>; persist?: boolean; mode?: "default" | "acceptEdits" }
   | { behavior: "deny"; message: string };
 
 export interface QuestionRequest {

@@ -61,6 +61,8 @@ export const SessionRecordSchema = z.object({
   lastActive: z.string(),
   /** Set when a session was killed mid-turn; lets the next launch offer recovery. */
   interrupted: z.boolean().optional(),
+  /** Git branch the session ran on, for `aegis spend --by branch`. */
+  branch: z.string().optional(),
 });
 export type SessionRecord = z.infer<typeof SessionRecordSchema>;
 

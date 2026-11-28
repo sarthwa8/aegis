@@ -102,3 +102,11 @@ function nearestRank(sorted: number[], q: number): number {
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1));
   return sorted[idx];
 }
+
+/** Rough cost of carrying out a plan the agent proposed, from its size and the current context. */
+export function planEstimate(plan: string, model: string, contextTokens: number): { steps: number; turns: number; cachedUsd: number; noCacheUsd: number } | undefined {
+  const steps = plan.split("\n").filter((l) => /^\s*(\d+[.)]|[-*•])\s+\S/.test(l)).length || 3;
+  const turns = Math.min(30, Math.max(4, steps * 2));
+  const c = ceilings({ model, maxTurns: turns, baseContextTokens: Math.max(contextTokens, DEFAULT_BASE_CONTEXT_TOKENS) });
+  return c && { steps, turns, ...c };
+}

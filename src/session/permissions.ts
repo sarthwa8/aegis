@@ -16,6 +16,8 @@ export interface PermissionBridgeDeps {
   isHalted: () => boolean;
   /** Told about every denied call, so activity tracking can drop it. */
   onDenied?: (toolUseId: string | undefined) => void;
+  /** Told when an approval switches the session's permission mode (plan approval). */
+  onModeChange?: (mode: "default" | "acceptEdits") => void;
 }
 
 export function createCanUseTool(deps: PermissionBridgeDeps): CanUseTool {
@@ -66,7 +68,10 @@ export function createCanUseTool(deps: PermissionBridgeDeps): CanUseTool {
               behavior: "allow",
               updatedInput: resolution.updatedInput,
             };
-            if (resolution.persist) {
+            if (resolution.mode) {
+              result.updatedPermissions = [{ type: "setMode", mode: resolution.mode, destination: "session" }];
+              deps.onModeChange?.(resolution.mode);
+            } else if (resolution.persist) {
               // Echo only rules the SDK offered for local settings, so "always
               // allow" persists to .claude/settings.local.json.
               result.updatedPermissions = suggestions.filter(

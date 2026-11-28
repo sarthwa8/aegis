@@ -8,7 +8,9 @@ import type {
   QuestionRequest,
 } from "../session/events.js";
 import { StatusLine } from "./StatusLine.js";
-import { PermissionPrompt, PERMISSION_CHOICES } from "./PermissionPrompt.js";
+import { PermissionPrompt, choicesFor } from "./PermissionPrompt.js";
+import { planEstimate } from "../cost/estimate.js";
+import type { Effort } from "../session/agentSession.js";
 import { QuestionPrompt } from "./QuestionPrompt.js";
 import { runCommand, type ProjectCommands } from "../commands.js";
 import { isUnpriced, formatUSD } from "../cost/pricing.js";
@@ -118,7 +120,8 @@ export function App(props: AppProps): React.ReactElement {
           setStreaming("");
           break;
         case "tool-start":
-          pushItem("tool", `${e.toolName}${e.summary ? `  ${e.summary}` : ""}`);
+          // The plan box presents ExitPlanMode itself; a tool line would just repeat it.
+          if (e.toolName !== "ExitPlanMode") pushItem("tool", `${e.toolName}${e.summary ? `  ${e.summary}` : ""}`);
           setStreaming("");
           break;
         case "usage":
@@ -205,6 +208,22 @@ export function App(props: AppProps): React.ReactElement {
         },
         resume: (sessionId) => onResume(sessionId),
         project,
+        undo: () => session.undo(),
+        effort: {
+          get: () => session.effort(),
+          set: async (level) => {
+            await session.setEffort(level as Effort);
+            refreshCost();
+          },
+        },
+        mode: {
+          get: () => session.mode(),
+          set: async (m) => {
+            await session.setMode(m);
+            refreshCost();
+          },
+        },
+        setLoopGuard: (on) => session.setLoopGuard(on),
         quit: () => {
           void session.dispose().then(() => exit());
         },
@@ -227,9 +246,10 @@ export function App(props: AppProps): React.ReactElement {
       return;
     }
     if (mode === "permission" && permission) {
-      if (key.upArrow) setPermSelected((i) => (i + PERMISSION_CHOICES.length - 1) % PERMISSION_CHOICES.length);
-      else if (key.downArrow) setPermSelected((i) => (i + 1) % PERMISSION_CHOICES.length);
-      else if (key.escape) resolvePermission(2);
+      const n = choicesFor(permission.toolName).length;
+      if (key.upArrow) setPermSelected((i) => (i + n - 1) % n);
+      else if (key.downArrow) setPermSelected((i) => (i + 1) % n);
+      else if (key.escape) resolvePermission(n - 1);
       else if (key.return) resolvePermission(permSelected);
       return;
     }
@@ -254,7 +274,21 @@ export function App(props: AppProps): React.ReactElement {
 
   const resolvePermission = (choiceIndex: number) => {
     if (!permission) return;
-    const choice = PERMISSION_CHOICES[choiceIndex];
+    const choice = choicesFor(permission.toolName)[choiceIndex];
+    if (choice.key === "plan-auto" || choice.key === "plan-ask") {
+      const mode = choice.key === "plan-auto" ? "acceptEdits" : "default";
+      permission.resolve({ behavior: "allow", updatedInput: permission.input, mode });
+      pushItem("notice", mode === "acceptEdits" ? "Plan approved: the agent will edit without asking." : "Plan approved: the agent will ask before each edit.", "info");
+      setPermission(null);
+      setMode("busy");
+      return;
+    }
+    if (choice.key === "plan-keep") {
+      permission.resolve({ behavior: "deny", message: "The user wants to keep planning. Refine the plan; don't start editing yet." });
+      setPermission(null);
+      setMode("busy");
+      return;
+    }
     if (choice.key === "deny") {
       permission.resolve({ behavior: "deny", message: "User denied this action." });
       pushItem("notice", `Denied ${permission.toolName}.`, "warn");
@@ -304,7 +338,18 @@ export function App(props: AppProps): React.ReactElement {
       )}
 
       {mode === "permission" && permission && (
-        <PermissionPrompt request={permission} selected={permSelected} cwd={cwd} />
+        <PermissionPrompt
+          request={permission}
+          selected={permSelected}
+          cwd={cwd}
+          planEstimate={(() => {
+            if (permission.toolName !== "ExitPlanMode") return undefined;
+            const e = planEstimate(String(permission.input.plan ?? ""), model, session.activity().contextTokens);
+            return e
+              ? `Carrying this out: about ${e.steps} steps, ~${e.turns} turns · ≤ ${formatUSD(e.cachedUsd)} with caching (≤ ${formatUSD(e.noCacheUsd)} worst case)`
+              : undefined;
+          })()}
+        />
       )}
       {mode === "question" && question && (
         <QuestionPrompt
@@ -325,6 +370,8 @@ export function App(props: AppProps): React.ReactElement {
           busy={mode === "busy"}
           unpriced={unpriced}
           contextTokens={contextTokens}
+          mode={session.mode()}
+          effort={session.effort()}
         />
       </Box>
 

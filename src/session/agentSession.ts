@@ -18,6 +18,12 @@ import type { LedgerRecord } from "../cost/ledger.js";
 import type { MeterSnapshot } from "../cost/meter.js";
 import { resolveRate, formatUSD } from "../cost/pricing.js";
 import { ActivityTracker, type ActivitySnapshot } from "./activity.js";
+import { LoopGuard, describeTrip, type LoopTrip } from "./loopGuard.js";
+import { randomUUID } from "node:crypto";
+
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+export const EFFORT_LEVELS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
+export type SessionMode = "default" | "plan" | "acceptEdits";
 
 /** Context size at which Aegis suggests a handoff to start lean. */
 export const CONTEXT_NUDGE_TOKENS = 150_000;
@@ -34,6 +40,10 @@ export interface AgentSessionOptions {
   settingSources?: ("user" | "project" | "local")[];
   /** Appended to the Claude Code system prompt (project memory). */
   systemPromptAppend?: string;
+  /** Starting permission mode; `plan` = read-only investigation until a plan is approved. */
+  mode?: SessionMode;
+  /** Reasoning effort — the biggest cost lever after the model itself. */
+  effort?: Effort;
   /** Sink for a per-turn ledger record. */
   onLedgerRecord?: (rec: LedgerRecord) => void;
   /** Raw SDK message tap for --debug-json. */
@@ -56,6 +66,14 @@ export interface SessionLike {
   isHalted(): boolean;
   currentSessionId(): string | undefined;
   activity(): ActivitySnapshot;
+  /** Restore files the agent changed since your last prompt. */
+  undo(): Promise<string>;
+  setEffort(level: Effort): Promise<void>;
+  effort(): Effort | undefined;
+  setMode(mode: SessionMode): Promise<void>;
+  mode(): SessionMode;
+  setLoopGuard(on: boolean): void;
+  modelName(): string;
   dispose(): Promise<void>;
 }
 
@@ -73,6 +91,9 @@ export class AgentSession extends EventEmitter implements SessionLike {
   private firstPrompt = "";
   protected tracker = new ActivityTracker();
   private contextNudged = false;
+  protected loopGuard = new LoopGuard();
+  private promptIds: string[] = [];
+  private currentMode: SessionMode;
 
   constructor(opts: AgentSessionOptions) {
     super();
@@ -80,6 +101,7 @@ export class AgentSession extends EventEmitter implements SessionLike {
     this.meter = new CostMeter(opts.model, opts.carriedOverUsd ?? 0);
     if (opts.budgetUsd) this.governor = new BudgetGovernor(opts.budgetUsd);
     this.sessionId = opts.resumeSessionId;
+    this.currentMode = opts.mode ?? "default";
   }
 
   /** Subscribe to normalized events. */
@@ -111,8 +133,49 @@ export class AgentSession extends EventEmitter implements SessionLike {
     if (!this.firstPrompt) this.firstPrompt = text;
     if (this.backstopStale && !this.isBusy()) this.restartQuery();
     this.pendingTurns += 1;
-    this.queue.pushText(text);
+    this.loopGuard.reset();
+    const id = randomUUID();
+    this.promptIds.push(id);
+    this.queue.pushText(text, id);
     return true;
+  }
+
+  async undo(): Promise<string> {
+    if (this.isBusy()) return "The agent is still working. Press Esc to stop it, then /undo.";
+    const id = this.promptIds.at(-1);
+    if (!id || !this.q) return "Nothing to undo yet.";
+    try {
+      const r = await this.q.rewindFiles(id);
+      if (!r.canRewind) return `Can't undo: ${r.error ?? "no checkpoint for that prompt"}.`;
+      const files = r.filesChanged ?? [];
+      if (files.length === 0) return "Your last prompt didn't change any files.";
+      this.promptIds.pop();
+      return `Restored ${files.length} file${files.length === 1 ? "" : "s"} to how they were before your last prompt: ${files.join(", ")}`;
+    } catch (err) {
+      return `Undo failed: ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+
+  async setEffort(level: Effort): Promise<void> {
+    this.opts.effort = level;
+    await this.q?.applyFlagSettings({ effortLevel: level });
+  }
+
+  effort(): Effort | undefined {
+    return this.opts.effort;
+  }
+
+  async setMode(mode: SessionMode): Promise<void> {
+    this.currentMode = mode;
+    await this.q?.setPermissionMode(mode);
+  }
+
+  mode(): SessionMode {
+    return this.currentMode;
+  }
+
+  setLoopGuard(on: boolean): void {
+    this.loopGuard.enabled = on;
   }
 
   firstUserPrompt(): string {
@@ -216,6 +279,9 @@ export class AgentSession extends EventEmitter implements SessionLike {
       onDenied: (id) => {
         if (id) this.tracker.recordDenied(id);
       },
+      onModeChange: (mode) => {
+        this.currentMode = mode;
+      },
     });
   }
 
@@ -225,6 +291,10 @@ export class AgentSession extends EventEmitter implements SessionLike {
       model: this.opts.model,
       cwd: this.opts.cwd,
       canUseTool,
+      // Explicit: left unset, the engine may start in `auto`, where a classifier
+      // approves tool calls and Aegis's permission prompts never appear.
+      permissionMode: this.currentMode,
+      enableFileCheckpointing: true,
       includePartialMessages: true,
       settingSources: this.opts.settingSources ?? [],
       systemPrompt: this.opts.systemPromptAppend
@@ -233,6 +303,7 @@ export class AgentSession extends EventEmitter implements SessionLike {
       stderr: () => {}, // swallow engine stderr so it can't corrupt Ink output
     };
     if (this.sessionId) options.resume = this.sessionId;
+    if (this.opts.effort) options.effort = this.opts.effort;
     const backstop = this.backstopUsd();
     if (backstop !== undefined) options.maxBudgetUsd = backstop;
     return options;
@@ -301,6 +372,9 @@ export class AgentSession extends EventEmitter implements SessionLike {
       case "result":
         this.handleResult(msg);
         break;
+      case "user":
+        this.handleToolResults(msg);
+        break;
       default:
         // Many informational message types exist; ignore the ones we don't render.
         break;
@@ -340,6 +414,7 @@ export class AgentSession extends EventEmitter implements SessionLike {
         if (b.input && typeof b.input === "object") {
           this.tracker.recordToolUse(b.id ?? "", b.name ?? "tool", b.input as Record<string, unknown>);
         }
+        this.onLoopTrip(this.loopGuard.recordCall(b.id ?? "", b.name ?? "tool", b.input, summarizeToolInput(b.name ?? "", b.input)));
         this.emit_({
           type: "tool-start",
           toolName: b.name ?? "tool",
@@ -417,6 +492,23 @@ export class AgentSession extends EventEmitter implements SessionLike {
       this.applyBudgetActions(actions);
     }
     if (!this.isBusy()) this.emit_({ type: "session-idle" });
+  }
+
+  private handleToolResults(msg: Extract<SDKMessage, { type: "user" }>): void {
+    const content = (msg.message as { content?: unknown }).content;
+    if (!Array.isArray(content)) return;
+    for (const block of content) {
+      const b = block as { type?: string; tool_use_id?: string; is_error?: boolean };
+      if (b.type === "tool_result" && b.tool_use_id) {
+        this.onLoopTrip(this.loopGuard.recordResult(b.tool_use_id, Boolean(b.is_error)));
+      }
+    }
+  }
+
+  private onLoopTrip(trip: LoopTrip | undefined): void {
+    if (!trip) return;
+    this.emit_({ type: "notice", level: "warn", text: describeTrip(trip) });
+    if (this.isBusy()) void this.interrupt();
   }
 
   /** Once per session: a big context makes every turn re-pay for it. */

@@ -8,6 +8,7 @@ import type { AegisConfig } from "./config/settings.js";
 const EXAMPLES = `
 Examples:
   $ aegis --budget 1                     interactive session with a $1 cap
+  $ aegis --plan --budget 2              see the plan and its price before any file changes
   $ aegis -p "explain src/" --budget 0.25   one-shot, read-only, exits 3 if the cap is hit
   $ aegis estimate "add rate limiting"   worst-case and typical cost, no API call
   $ aegis spend --by day --days 7        what you spent this week
@@ -53,6 +54,8 @@ async function main(): Promise<void> {
     .option("-c, --continue", "resume the most recent session in this directory")
     .option("-r, --resume <sessionId>", "resume a specific session")
     .option("--pickup", "start by continuing the latest handoff in this project")
+    .option("--plan", "plan first: investigate read-only, then approve a plan and its estimated cost")
+    .addOption(new Option("--effort <level>", "reasoning effort: lower is cheaper and faster").choices(["low", "medium", "high", "xhigh", "max"]))
     .option("--allow-write", "one-shot only: allow file edits (default is read-only)")
     .option("--json", "one-shot only: print a JSON result instead of streaming text")
     .option("--debug-json <file>", "append every raw SDK message to a JSONL file")
@@ -71,6 +74,7 @@ async function main(): Promise<void> {
           debugJsonFile: opts.debugJson,
           allowWrite: opts.allowWrite,
           json: opts.json,
+          effort: opts.effort,
         });
         process.exit(code);
       }
@@ -84,6 +88,8 @@ async function main(): Promise<void> {
         resumeSessionId: opts.resume,
         debugJsonFile: opts.debugJson,
         pickup: Boolean(opts.pickup),
+        plan: Boolean(opts.plan),
+        effort: opts.effort,
       });
     });
 
@@ -112,7 +118,7 @@ async function main(): Promise<void> {
   program
     .command("spend")
     .description("recorded spend from your local ledger")
-    .addOption(new Option("--by <dimension>", "group by").choices(["project", "model", "day", "session"]).default("project"))
+    .addOption(new Option("--by <dimension>", "group by").choices(["project", "model", "day", "session", "branch"]).default("project"))
     .option("--days <n>", "only the last N days", parsePositiveInt)
     .option("--json", "machine-readable output")
     .action(async (opts, cmd) => {

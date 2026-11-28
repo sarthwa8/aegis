@@ -17,7 +17,13 @@ export interface CommandContext {
   quit: () => void;
   /** Project features; absent in contexts that can't write to the project. */
   project?: ProjectCommands;
+  undo?: () => Promise<string>;
+  effort?: { get: () => string | undefined; set: (level: string) => Promise<void> };
+  mode?: { get: () => string; set: (mode: "default" | "plan" | "acceptEdits") => Promise<void> };
+  setLoopGuard?: (on: boolean) => void;
 }
+
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
 export interface ProjectCommands {
   handoff: (note?: string) => string[];
@@ -43,6 +49,10 @@ const HELP = [
   "  /cost              show session spend",
   "  /budget <usd>      set or raise the session budget",
   "  /context           context size and what each request costs to re-read it",
+  "  /effort [level]    low · medium · high · xhigh · max — trade depth for cost",
+  "  /plan [off]        plan first: the agent investigates read-only, then shows a plan and its price",
+  "  /undo              restore the files the agent changed since your last prompt",
+  "  /loopguard on|off  pause the agent when it keeps retrying the same failing step",
   "",
   "  /handoff [note]    write a handoff note: what's done, what's left, files changed",
   "  /pickup            continue the latest handoff in this session (cheaper than /resume)",
@@ -127,6 +137,35 @@ export async function runCommand(input: string, ctx: CommandContext): Promise<Co
     }
     case "context":
       return project(ctx, (p) => p.context());
+
+    case "undo":
+      if (!ctx.undo) return { lines: ["Not available here."], handled: true };
+      return { lines: [await ctx.undo()], handled: true };
+
+    case "effort": {
+      if (!ctx.effort) return { lines: ["Not available here."], handled: true };
+      if (!arg) return { lines: [`Effort: ${ctx.effort.get() ?? "model default"}. Options: ${EFFORTS.join(", ")}. Lower is cheaper and faster.`], handled: true };
+      if (!EFFORTS.includes(arg)) return { lines: [`Unknown effort "${arg}". Options: ${EFFORTS.join(", ")}.`], handled: true };
+      await ctx.effort.set(arg);
+      return { lines: [`Effort set to ${arg}.`], handled: true };
+    }
+
+    case "plan": {
+      if (!ctx.mode) return { lines: ["Not available here."], handled: true };
+      if (arg === "off") {
+        await ctx.mode.set("default");
+        return { lines: ["Plan mode off: the agent can edit again (asking first)."], handled: true };
+      }
+      await ctx.mode.set("plan");
+      return { lines: ["Plan mode on: the agent investigates read-only, then proposes a plan with an estimated cost for you to approve."], handled: true };
+    }
+
+    case "loopguard": {
+      if (!ctx.setLoopGuard) return { lines: ["Not available here."], handled: true };
+      const on = arg !== "off";
+      ctx.setLoopGuard(on);
+      return { lines: [on ? "Loop guard on." : "Loop guard off: the agent can retry as often as it likes."], handled: true };
+    }
 
     case "quit":
     case "exit":

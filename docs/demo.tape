@@ -24,11 +24,14 @@ Sleep 1800ms
 Type "fix the flaky login test"
 Sleep 500ms
 Enter
-Sleep 6200ms
-Enter
 Sleep 3600ms
+Screenshot "/tmp/aegis-shot-plan.png"
+Sleep 3200ms
+Enter
+Sleep 2400ms
 Enter
 Sleep 8500ms
+Screenshot "/tmp/aegis-shot-halt.png"
 Type "now fix signup.test.ts too"
 Sleep 400ms
 Enter
@@ -40,8 +43,7 @@ Sleep 1200ms
 Type "now fix signup.test.ts too"
 Sleep 400ms
 Enter
-Sleep 4400ms
-Enter
-Sleep 4100ms
+Sleep 4500ms
+Screenshot "/tmp/aegis-shot-end.png"
 Ctrl+C
 Sleep 2500ms

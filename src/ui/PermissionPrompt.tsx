@@ -4,21 +4,71 @@ import type { PermissionRequest } from "../session/events.js";
 import { riskFlags, overallSeverity } from "../session/risk.js";
 import { toolDiff, type DiffLine } from "./diff.js";
 
-export const PERMISSION_CHOICES = [
+export type ChoiceKey = "allow-once" | "allow-always" | "deny" | "plan-auto" | "plan-ask" | "plan-keep";
+
+export const PERMISSION_CHOICES: { key: ChoiceKey; label: string }[] = [
   { key: "allow-once", label: "Allow once" },
   { key: "allow-always", label: "Always allow (this project)" },
   { key: "deny", label: "Deny" },
-] as const;
+];
+
+export const PLAN_CHOICES: { key: ChoiceKey; label: string }[] = [
+  { key: "plan-auto", label: "Approve, and let it edit files without asking" },
+  { key: "plan-ask", label: "Approve, but ask before each edit" },
+  { key: "plan-keep", label: "Keep planning" },
+];
+
+export function choicesFor(toolName: string): { key: ChoiceKey; label: string }[] {
+  return toolName === "ExitPlanMode" ? PLAN_CHOICES : PERMISSION_CHOICES;
+}
 
 export interface PermissionPromptProps {
   request: PermissionRequest;
   selected: number;
   cwd: string;
+  /** For plan approvals: a one-line estimate of what executing the plan costs. */
+  planEstimate?: string;
+}
+
+const MAX_PLAN_LINES = 30;
+
+function PlanPrompt({ request, selected, planEstimate }: PermissionPromptProps): React.ReactElement {
+  const plan = String(request.input.plan ?? "").trim();
+  const lines = plan.split("\n");
+  const shown = lines.slice(0, MAX_PLAN_LINES);
+  return (
+    <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
+      <Text color="cyan" bold>
+        Plan ready for review
+      </Text>
+      <Box flexDirection="column" marginTop={1}>
+        {shown.map((l, i) => (
+          <Text key={i}>{l || " "}</Text>
+        ))}
+        {lines.length > MAX_PLAN_LINES && <Text dimColor>  … {lines.length - MAX_PLAN_LINES} more lines</Text>}
+      </Box>
+      {planEstimate && (
+        <Box marginTop={1}>
+          <Text color="yellow">{planEstimate}</Text>
+        </Box>
+      )}
+      <Box flexDirection="column" marginTop={1}>
+        {PLAN_CHOICES.map((choice, i) => (
+          <Text key={choice.key} color={i === selected ? "cyan" : undefined}>
+            {i === selected ? "❯ " : "  "}
+            {choice.label}
+          </Text>
+        ))}
+      </Box>
+      <Text dimColor>↑↓ select · Enter confirm · Esc keep planning</Text>
+    </Box>
+  );
 }
 
 const MAX_DIFF_LINES = 24;
 
 export function PermissionPrompt(props: PermissionPromptProps): React.ReactElement {
+  if (props.request.toolName === "ExitPlanMode") return <PlanPrompt {...props} />;
   const { request, selected, cwd } = props;
   const title = request.title ?? `${request.toolName} wants to run`;
   const detail = summarize(request.input);

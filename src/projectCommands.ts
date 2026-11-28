@@ -6,6 +6,7 @@ import type { ProjectCommands } from "./commands.js";
 import type { AgentSession } from "./session/agentSession.js";
 import { formatUSD, resolveRate } from "./cost/pricing.js";
 import { latestOpenHandoff, markPickedUp, pickupPrompt, writeHandoff, type HandoffReason } from "./handoff.js";
+import { gitSnapshot } from "./git.js";
 import { MEMORY_SOFT_LIMIT_CHARS, addMemory, forgetMemory, memorySize, readMemory } from "./memory.js";
 
 export interface ProjectBinding {
@@ -40,6 +41,7 @@ export function bindProject(opts: {
       activity: s.activity(),
       endedAt: new Date(),
       note,
+      git: gitSnapshot(dir),
     });
     lastHandoffFor = s.currentSessionId() ?? "session";
     return file;

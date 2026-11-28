@@ -13,9 +13,9 @@ import path from "node:path";
 const dim = (s: string) => (process.stdout.isTTY ? `\x1b[2m${s}\x1b[0m` : s);
 const bold = (s: string) => (process.stdout.isTTY ? `\x1b[1m${s}\x1b[0m` : s);
 
-export function runSpendReport(opts: { by: "project" | "model" | "day" | "session"; days?: number; json?: boolean }): number {
+export function runSpendReport(opts: { by: "project" | "model" | "day" | "session" | "branch"; days?: number; json?: boolean }): number {
   const records = readRecords(LEDGER_FILE);
-  const rows = aggregate(records, { by: opts.by, sinceDays: opts.days });
+  const rows = opts.by === "branch" ? byBranch(records, opts.days) : aggregate(records, { by: opts.by, sinceDays: opts.days });
   if (opts.by === "session") {
     const prompts = new Map(loadSessions().map((s) => [s.sessionId, s.firstPrompt]));
     for (const row of rows) {
@@ -38,7 +38,7 @@ export function runSpendReport(opts: { by: "project" | "model" | "day" | "sessio
     return 0;
   }
 
-  const label = { project: "Project", model: "Model", day: "Day", session: "Session" }[opts.by];
+  const label = { project: "Project", model: "Model", day: "Day", session: "Session", branch: "Branch" }[opts.by];
   const keyWidth = Math.min(60, Math.max(label.length, ...rows.map((r) => r.key.length)));
   const fit = (s: string) => (s.length > keyWidth ? "…" + s.slice(s.length - keyWidth + 1) : s);
 
@@ -117,6 +117,22 @@ export function suggestBudget(cachedCeilingUsd: number, p90Usd?: number): string
   const steps = [0.25, 0.5, 1, 2, 3, 5, 10, 20, 50];
   const pick = steps.find((s) => s >= basis) ?? Math.ceil(basis);
   return Number.isInteger(pick) ? String(pick) : pick.toFixed(2);
+}
+
+function byBranch(records: ReturnType<typeof readRecords>, days?: number) {
+  const sessions = new Map(loadSessions().map((s) => [s.sessionId, s]));
+  const rows = new Map<string, { key: string; costUsd: number; turns: number; inputTokens: number; outputTokens: number }>();
+  for (const r of aggregate(records, { by: "session", sinceDays: days })) {
+    const s = sessions.get(r.key);
+    const key = s?.branch ? `${path.basename(s.cwd)} · ${s.branch}` : s ? `${path.basename(s.cwd)} · (no branch)` : "(unknown session)";
+    const row = rows.get(key) ?? { key, costUsd: 0, turns: 0, inputTokens: 0, outputTokens: 0 };
+    row.costUsd += r.costUsd;
+    row.turns += r.turns;
+    row.inputTokens += r.inputTokens;
+    row.outputTokens += r.outputTokens;
+    rows.set(key, row);
+  }
+  return [...rows.values()].sort((a, b) => b.costUsd - a.costUsd);
 }
 
 export function runSessions(opts: { cwd: string; all?: boolean; limit: number; json?: boolean }): number {

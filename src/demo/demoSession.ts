@@ -40,22 +40,29 @@ const FIX_NEW = `  it("issues a session cookie", async () => {
     expect(await store.get(res.session.id)).toBeDefined();
   });`;
 
-// Token counts are sized so the $0.25 budget is crossed at realistic points on
-// Opus 5.5 pricing: 80% while the tests run, 100% just after — which triggers
-// the governor's wrap-up turn.
+const PLAN = [
+  "1. In tests/auth/login.test.ts, await store.save() before asserting on the session",
+  "2. Run the auth suite to confirm it passes",
+  "3. Check the other test suites for the same un-awaited save",
+].join("\n");
+
+// Starts in plan mode. Token counts are sized so the $0.25 budget is crossed
+// at realistic points on Opus 5.5 pricing: 80% while the tests run, 100% just
+// after, which triggers the governor's wrap-up turn.
 const MAIN: Step[] = [
   { kind: "tool", name: "Grep", input: { pattern: "session cookie", path: "tests" }, say: "I'll start by finding the flaky test.", usage: u(1_200, 310, 0, 6_800) },
   { kind: "tool", name: "Read", input: { file_path: "tests/auth/login.test.ts" }, usage: u(900, 490, 8_000, 5_000) },
   {
     kind: "tool",
-    name: "Edit",
+    name: "ExitPlanMode",
     ask: true,
-    input: { file_path: "tests/auth/login.test.ts", old_string: FIX_OLD, new_string: FIX_NEW },
-    say: "Found it: the test checks the store before `store.save()` has resolved, so it races. Awaiting the save fixes it.",
-    usage: u(700, 1_280, 13_000, 4_800),
+    input: { plan: PLAN },
+    say: "Found it: the test checks the store before `store.save()` has resolved, so it races. Here's my plan.",
+    usage: u(300, 380, 9_500, 1_000),
   },
+  { kind: "tool", name: "Edit", ask: true, input: { file_path: "tests/auth/login.test.ts", old_string: FIX_OLD, new_string: FIX_NEW }, usage: u(700, 1_280, 13_000, 4_800) },
   { kind: "tool", name: "Bash", ask: true, input: { command: "npm test -- tests/auth", description: "Run the auth tests" }, usage: u(600, 1_402, 17_800, 6_200), after: "✓ 12 passed (tests/auth) in 1.84s" },
-  { kind: "tool", name: "Grep", input: { pattern: "store.save(", path: "tests" }, say: "All 12 pass. The same pattern may exist in other suites — checking.", usage: u(500, 1_010, 24_000, 6_000) },
+  { kind: "tool", name: "Grep", input: { pattern: "store.save(", path: "tests" }, say: "All 12 pass. The same pattern may exist in other suites — checking.", usage: u(500, 900, 22_000, 5_000) },
 ];
 
 const WRAP_UP: Step[] = [
@@ -106,7 +113,7 @@ export class DemoSession extends AgentSession {
   private msgCounter = 0;
 
   constructor(opts: { cwd: string; budgetUsd?: number; stepDelayMs?: number }) {
-    super({ model: DEMO_MODEL, cwd: opts.cwd, budgetUsd: opts.budgetUsd ?? DEMO_BUDGET_USD });
+    super({ model: DEMO_MODEL, cwd: opts.cwd, budgetUsd: opts.budgetUsd ?? DEMO_BUDGET_USD, mode: "plan" });
     this.stepDelayMs = opts.stepDelayMs ?? 650;
   }
 
@@ -118,6 +125,10 @@ export class DemoSession extends AgentSession {
 
   override async setModel(model: string): Promise<void> {
     this.emit_({ type: "notice", level: "info", text: `(demo) The demo always runs as ${DEMO_MODEL}; ${model} applies in a real session.` });
+  }
+
+  override async undo(): Promise<string> {
+    return "(demo) /undo restores the files the agent changed since your last prompt. The demo doesn't touch real files, so there's nothing to restore.";
   }
 
   override async dispose(): Promise<void> {
@@ -196,7 +207,9 @@ export class DemoSession extends AgentSession {
       }
       if (step.kind === "tool") {
         this.feed(this.assistant(id, [{ type: "tool_use", id: `tu_${id}`, name: step.name, input: step.input }], step.usage));
-        if (step.ask) {
+        // Approving a plan with auto-edit means edits stop asking, as in the engine.
+        const autoEdit = this.mode() === "acceptEdits" && (step.name === "Edit" || step.name === "Write");
+        if (step.ask && !autoEdit) {
           const decision = await canUseTool(step.name, step.input, {
             signal: new AbortController().signal,
             suggestions: [],

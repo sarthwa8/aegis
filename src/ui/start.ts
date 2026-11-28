@@ -4,7 +4,8 @@
 import fs from "node:fs";
 import React from "react";
 import { render } from "ink";
-import { AgentSession, type SessionLike } from "../session/agentSession.js";
+import { AgentSession, type Effort, type SessionLike } from "../session/agentSession.js";
+import { gitBranch } from "../git.js";
 import { App, setSessionLister } from "./App.js";
 import {
   upsertSession,
@@ -35,6 +36,9 @@ export interface ReplOptions {
   debugJsonFile?: string;
   /** Start by continuing the latest open handoff. */
   pickup?: boolean;
+  /** Start in plan mode: investigate read-only, then approve a priced plan. */
+  plan?: boolean;
+  effort?: Effort;
 }
 
 export function hasCredentials(): boolean {
@@ -104,6 +108,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
     : undefined;
 
   const startedAt = new Date().toISOString();
+  const branch = gitBranch(opts.cwd);
   const buildSession = (resume?: string, carried = 0): AgentSession => {
     const s = new AgentSession({
       model: opts.model,
@@ -113,6 +118,8 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
       resumeSessionId: resume,
       settingSources: ["project"],
       systemPromptAppend,
+      mode: opts.plan ? "plan" : "default",
+      effort: opts.effort,
       onLedgerRecord: (rec: LedgerRecord) => {
         appendRecord(LEDGER_FILE, rec);
         upsertSession({
@@ -122,6 +129,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
           model: rec.model,
           startedAt,
           lastActive: new Date().toISOString(),
+          branch,
         });
       },
       onRawMessage: debugStream ? (m: SDKMessage) => debugStream.write(JSON.stringify(m) + "\n") : undefined,

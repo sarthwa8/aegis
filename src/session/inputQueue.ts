@@ -4,12 +4,14 @@
 
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
-export function userMessage(text: string): SDKUserMessage {
-  return {
+export function userMessage(text: string, uuid?: string): SDKUserMessage {
+  const msg: SDKUserMessage = {
     type: "user",
     message: { role: "user", content: text },
     parent_tool_use_id: null,
   };
+  if (uuid) (msg as { uuid?: string }).uuid = uuid;
+  return msg;
 }
 
 export class InputQueue implements AsyncIterable<SDKUserMessage> {
@@ -28,8 +30,8 @@ export class InputQueue implements AsyncIterable<SDKUserMessage> {
     }
   }
 
-  pushText(text: string): void {
-    this.push(userMessage(text));
+  pushText(text: string, uuid?: string): void {
+    this.push(userMessage(text, uuid));
   }
 
   /** Remove and return a buffered message without waiting, if one is queued. */

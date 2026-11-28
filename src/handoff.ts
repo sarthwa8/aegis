@@ -26,6 +26,7 @@ export interface HandoffInput {
   endedAt: Date;
   /** Optional extra notes from the user (/handoff <note>). */
   note?: string;
+  git?: { branch?: string; diffStat?: string };
 }
 
 const OPEN = "<!-- aegis:handoff status=open -->";
@@ -51,12 +52,14 @@ export function buildHandoff(h: HandoffInput): string {
     `- **Spent** ${formatUSD(h.costUsd)}${budget} over ${h.turns} turn${h.turns === 1 ? "" : "s"} on ${h.model}`,
   );
   if (h.sessionId) lines.push(`- **Session** \`${h.sessionId}\``);
+  if (h.git?.branch) lines.push(`- **Branch** \`${h.git.branch}\``);
 
   if (h.note?.trim()) lines.push("", "## Note from the developer", "", h.note.trim());
 
   lines.push("", "## Where the agent left off", "", a.lastAgentText ? quote(a.lastAgentText) : "_The agent had not reported anything yet._");
 
   lines.push("", "## Files changed", "", ...list(a.filesChanged, (f) => `- \`${f}\``, "_None._"));
+  if (h.git?.diffStat) lines.push("", "## Uncommitted changes", "", "```", h.git.diffStat, "```");
   if (a.commands.length) lines.push("", "## Commands run", "", ...list(a.commands, (c) => `- \`${oneLine(c)}\``));
   if (a.filesRead.length) lines.push("", "## Also read", "", ...list(a.filesRead, (f) => `- \`${f}\``));
 

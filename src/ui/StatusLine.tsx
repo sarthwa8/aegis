@@ -14,6 +14,8 @@ export interface StatusLineProps {
   busy: boolean;
   unpriced: boolean;
   contextTokens?: number;
+  mode?: string;
+  effort?: string;
 }
 
 interface Segment {
@@ -45,7 +47,7 @@ export function fitSegments<T extends { text: string; priority: number }>(segmen
 }
 
 export function StatusLine(props: StatusLineProps): React.ReactElement {
-  const { model, cwd, sessionCostUsd, todayCostUsd, budget, busy, unpriced, contextTokens } = props;
+  const { model, cwd, sessionCostUsd, todayCostUsd, budget, busy, unpriced, contextTokens, mode, effort } = props;
   const { stdout } = useStdout();
   const columns = stdout?.columns ?? 100;
 
@@ -61,6 +63,9 @@ export function StatusLine(props: StatusLineProps): React.ReactElement {
     { text: `${unpriced ? "unpriced" : formatUSD(sessionCostUsd)} session`, priority: 10, color: unpriced ? "gray" : "cyan" },
     { text: `${formatUSD(todayCostUsd)} today`, priority: 2, dim: true },
   ];
+  if (mode === "plan") all.push({ text: "plan mode", priority: 7, color: "cyan" });
+  else if (mode === "acceptEdits") all.push({ text: "auto-edit", priority: 6, color: "yellow" });
+  if (effort) all.push({ text: `effort ${effort}`, priority: 5, dim: true });
   if (contextTokens) {
     const big = contextTokens >= CONTEXT_NUDGE_TOKENS;
     all.push({ text: `ctx ${Math.round(contextTokens / 1000)}k`, priority: big ? 8 : 4, color: big ? "yellow" : undefined, dim: !big });

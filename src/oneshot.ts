@@ -20,6 +20,7 @@ export interface OneShotArgs {
   debugJsonFile?: string;
   allowWrite?: boolean;
   json?: boolean;
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
 }
 
 interface Outcome {
@@ -43,6 +44,7 @@ export async function runOneShot(args: OneShotArgs): Promise<number> {
     stderr: () => {},
   };
   if (args.budgetUsd) options.maxBudgetUsd = args.budgetUsd;
+  if (args.effort) options.effort = args.effort;
 
   if (isUnpriced(args.model) && !args.json) {
     process.stderr.write(`\x1b[2m(no local price for ${args.model}; using the engine's reported cost)\x1b[0m\n`);

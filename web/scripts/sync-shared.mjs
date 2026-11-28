@@ -21,6 +21,8 @@ for (const [dest, src] of Object.entries(sources)) {
   fs.writeFileSync(out, `// Generated from ${src} by scripts/sync-shared.mjs. Edit the original.\n${text}`);
 }
 for (const [dest, src] of Object.entries({ "public/demo.gif": "docs/demo.gif", "public/og.png": "docs/og.png" })) {
+  // public/ holds only generated files, so it doesn't exist in a fresh clone.
+  fs.mkdirSync(path.dirname(path.join(web, dest)), { recursive: true });
   fs.copyFileSync(path.join(repo, src), path.join(web, dest));
 }
 console.log("synced shared code and assets from the CLI");

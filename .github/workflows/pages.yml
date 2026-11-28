@@ -1,11 +1,14 @@
-name: Landing page
+name: Website
 
-# Publishes cloud/site (plus the demo GIF) to GitHub Pages.
+# Builds the web app (web/) as a static site and publishes it to GitHub Pages
+# under /aegis. The same app deploys to Vercel at the root path.
 on:
   push:
     branches: [main]
     paths:
-      - cloud/site/**
+      - web/**
+      - src/cost/pricing.ts
+      - src/claudecode/transcript.ts
       - docs/demo.gif
       - docs/og.png
       - .github/workflows/pages.yml
@@ -28,15 +31,23 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Assemble the site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the static site
+        working-directory: web
+        env:
+          PAGES_BASE_PATH: /aegis
+          SITE_URL: https://sarthwa8.github.io/aegis
         run: |
-          mkdir -p _site
-          cp -R cloud/site/. _site/
-          cp docs/demo.gif _site/demo.gif
-          cp docs/og.png _site/og.png
+          npm ci
+          npm run build
+          touch out/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: web/out
       - id: deployment
         uses: actions/deploy-pages@v4

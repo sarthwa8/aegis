@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CopyCommand } from "./components/CopyCommand";
 import { Receipt } from "./components/Receipt";
 import { GITHUB } from "./components/Chrome";
+import { asset } from "@/lib/base";
 
 const GAUGE = [
   { at: 0, label: "$0" },
@@ -257,7 +258,7 @@ export default function Home() {
             </div>
           </div>
           <figure className="demo-frame">
-            <img src="/demo.gif" width={1180} height={700} loading="lazy" alt="Aegis in a terminal: the agent investigates in plan mode, proposes a plan with an estimated cost, edits after approval, is warned at 88% of its budget, wraps up at 100% and halts with a handoff; /budget 1 lets it continue." />
+            <img src={asset("/demo.gif")} width={1180} height={700} loading="lazy" alt="Aegis in a terminal: the agent investigates in plan mode, proposes a plan with an estimated cost, edits after approval, is warned at 88% of its budget, wraps up at 100% and halts with a handoff; /budget 1 lets it continue." />
             <figcaption>
               <code>aegis demo</code> runs this on the real budget engine with a scripted agent. No API key, nothing billed.
             </figcaption>

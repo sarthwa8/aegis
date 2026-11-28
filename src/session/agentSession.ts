@@ -12,9 +12,13 @@ import type { AppEvent } from "./events.js";
 import { InputQueue } from "./inputQueue.js";
 import { createCanUseTool } from "./permissions.js";
 import { CostMeter } from "../cost/meter.js";
-import { BudgetGovernor, type BudgetAction } from "../cost/budget.js";
+import { BudgetGovernor, type BudgetAction, type BudgetStatus } from "../cost/budget.js";
 import type { TokenUsage } from "../cost/pricing.js";
 import type { LedgerRecord } from "../cost/ledger.js";
+import type { MeterSnapshot } from "../cost/meter.js";
+
+/** The SDK's own hard stop sits this far above the graceful governor. */
+export const BACKSTOP_MULTIPLIER = 1.3;
 
 export interface AgentSessionOptions {
   model: string;
@@ -29,20 +33,40 @@ export interface AgentSessionOptions {
   onRawMessage?: (msg: SDKMessage) => void;
 }
 
-export class AgentSession extends EventEmitter {
-  private q: Query | null = null;
-  private queue = new InputQueue();
+/** What the UI needs from a session — implemented by AgentSession and the demo. */
+export interface SessionLike {
+  onEvent(handler: (e: AppEvent) => void): void;
+  off(event: "event", handler: (e: AppEvent) => void): unknown;
+  /** Returns false when the session refused the prompt (budget halted). */
+  send(text: string): boolean;
+  interrupt(): Promise<void>;
+  setModel(model: string): Promise<void>;
+  setBudget(limitUsd: number): void;
+  budgetStatus(): BudgetStatus | undefined;
+  meterSnapshot(): MeterSnapshot;
+  liveCostUsd(): number;
+  spentThisRunUsd(): number;
+  isHalted(): boolean;
+  currentSessionId(): string | undefined;
+  dispose(): Promise<void>;
+}
+
+export class AgentSession extends EventEmitter implements SessionLike {
+  protected q: Query | null = null;
+  protected queue = new InputQueue();
+  protected generation = 0;
   private meter: CostMeter;
   private governor?: BudgetGovernor;
-  private opts: AgentSessionOptions;
+  protected opts: AgentSessionOptions;
   private sessionId?: string;
   private disposed = false;
-  private turnInFlight = false;
+  private pendingTurns = 0;
+  private backstopStale = false;
   private firstPrompt = "";
 
   constructor(opts: AgentSessionOptions) {
     super();
-    this.opts = opts;
+    this.opts = { ...opts };
     this.meter = new CostMeter(opts.model, opts.carriedOverUsd ?? 0);
     if (opts.budgetUsd) this.governor = new BudgetGovernor(opts.budgetUsd);
     this.sessionId = opts.resumeSessionId;
@@ -53,7 +77,7 @@ export class AgentSession extends EventEmitter {
     this.on("event", handler);
   }
 
-  private emit_(e: AppEvent): void {
+  protected emit_(e: AppEvent): void {
     this.emit("event", e);
   }
 
@@ -61,10 +85,24 @@ export class AgentSession extends EventEmitter {
     this.spawnQuery();
   }
 
-  /** Send a user turn. */
-  send(text: string): void {
+  /**
+   * Send a user turn. Refused once the budget has halted the session: a
+   * text-only turn still costs money, so a halt has to stop new prompts too.
+   */
+  send(text: string): boolean {
+    if (this.isHalted()) {
+      this.emit_({
+        type: "notice",
+        level: "error",
+        text: "Budget exhausted — not sent. Raise the limit with /budget <usd> to continue.",
+      });
+      return false;
+    }
     if (!this.firstPrompt) this.firstPrompt = text;
+    if (this.backstopStale && !this.isBusy()) this.restartQuery();
+    this.pendingTurns += 1;
     this.queue.pushText(text);
+    return true;
   }
 
   firstUserPrompt(): string {
@@ -73,7 +111,7 @@ export class AgentSession extends EventEmitter {
 
   /** True while a turn is running — used by crash-safety to decide whether to mark interrupted. */
   isBusy(): boolean {
-    return this.turnInFlight;
+    return this.pendingTurns > 0;
   }
 
   async interrupt(): Promise<void> {
@@ -90,7 +128,7 @@ export class AgentSession extends EventEmitter {
     await this.q?.setModel(model);
   }
 
-  meterSnapshot() {
+  meterSnapshot(): MeterSnapshot {
     return this.meter.snapshot();
   }
 
@@ -98,7 +136,11 @@ export class AgentSession extends EventEmitter {
     return this.meter.liveSessionCostUsd();
   }
 
-  budgetStatus() {
+  spentThisRunUsd(): number {
+    return this.meter.spentThisRunUsd();
+  }
+
+  budgetStatus(): BudgetStatus | undefined {
     return this.governor?.status(this.meter.liveSessionCostUsd());
   }
 
@@ -108,6 +150,9 @@ export class AgentSession extends EventEmitter {
     } else {
       this.governor = new BudgetGovernor(limitUsd);
     }
+    this.opts.budgetUsd = limitUsd;
+    // The SDK's hard stop is fixed when a query starts; rebuild it before the next turn.
+    this.backstopStale = true;
   }
 
   isHalted(): boolean {
@@ -121,18 +166,36 @@ export class AgentSession extends EventEmitter {
   async dispose(): Promise<void> {
     this.disposed = true;
     this.queue.end();
+    const q = this.q;
+    this.q = null;
     try {
-      await this.q?.interrupt();
+      if (this.isBusy()) await q?.interrupt();
     } catch {
       // ignore
     }
+    try {
+      q?.close();
+    } catch {
+      // already closed
+    }
   }
 
-  private buildOptions(): Options {
-    const canUseTool = createCanUseTool({
+  /** The SDK backstop for a new query: counts only spend from this query onward. */
+  private backstopUsd(): number | undefined {
+    if (!this.opts.budgetUsd) return undefined;
+    const remaining = this.opts.budgetUsd * BACKSTOP_MULTIPLIER - this.meter.liveSessionCostUsd();
+    return Math.max(0.01, remaining);
+  }
+
+  protected makeCanUseTool() {
+    return createCanUseTool({
       emit: (e) => this.emit_(e),
       isHalted: () => this.isHalted(),
     });
+  }
+
+  private buildOptions(): Options {
+    const canUseTool = this.makeCanUseTool();
     const options: Options = {
       model: this.opts.model,
       cwd: this.opts.cwd,
@@ -143,40 +206,61 @@ export class AgentSession extends EventEmitter {
       stderr: () => {}, // swallow engine stderr so it can't corrupt Ink output
     };
     if (this.sessionId) options.resume = this.sessionId;
-    // A hard backstop below the graceful governor: interrupt + wrap-up fire
-    // first; this catches a runaway wrap-up turn.
-    if (this.opts.budgetUsd) options.maxBudgetUsd = this.opts.budgetUsd * 1.3;
+    const backstop = this.backstopUsd();
+    if (backstop !== undefined) options.maxBudgetUsd = backstop;
     return options;
   }
 
-  private spawnQuery(): void {
+  protected spawnQuery(): void {
+    const gen = ++this.generation;
     const q = query({ prompt: this.queue, options: this.buildOptions() });
     this.q = q;
-    void this.consume(q);
+    void this.consume(q, gen);
   }
 
-  private async consume(q: Query): Promise<void> {
+  /** Replace the running query with a fresh one resumed on the same session. */
+  private restartQuery(): void {
+    this.backstopStale = false;
+    const old = this.q;
+    const oldQueue = this.queue;
+    this.queue = new InputQueue();
+    this.generation += 1; // orphan the old consumer before it can react
+    oldQueue.end();
+    try {
+      old?.close();
+    } catch {
+      // already closed
+    }
+    this.meter.rebaseQuery();
+    this.spawnQuery();
+  }
+
+  private async consume(q: Query, gen: number): Promise<void> {
     try {
       for await (const msg of q) {
+        if (gen !== this.generation) return;
         this.opts.onRawMessage?.(msg);
         this.handleMessage(msg);
       }
     } catch (err) {
-      if (this.disposed) return;
+      if (this.disposed || gen !== this.generation) return;
       const message = err instanceof Error ? err.message : String(err);
-      this.emit_({ type: "notice", text: `Agent stream error: ${message}. Reconnecting…`, level: "warn" });
-      // Crash recovery: rebuild the query against the same session. The meter
-      // rebases so the new query's cumulative cost figures add onto prior spend.
       if (this.sessionId) {
+        this.emit_({ type: "notice", text: `Agent stream error: ${message}. Reconnecting…`, level: "warn" });
+        // Crash recovery: rebuild the query against the same session. The meter
+        // rebases so the new query's cumulative cost figures add onto prior spend.
+        this.pendingTurns = 0;
         this.meter.rebaseQuery();
         this.spawnQuery();
+        this.emit_({ type: "session-idle" });
       } else {
+        this.pendingTurns = 0;
         this.emit_({ type: "session-error", message });
       }
     }
   }
 
-  private handleMessage(msg: SDKMessage): void {
+  protected handleMessage(msg: SDKMessage): void {
     switch (msg.type) {
       case "system":
         this.handleSystem(msg);
@@ -203,7 +287,6 @@ export class AgentSession extends EventEmitter {
     const m = msg as { subtype?: string; session_id?: string; model?: string; tools?: string[]; status?: string };
     if (m.subtype === "init") {
       this.sessionId = m.session_id ?? this.sessionId;
-      this.turnInFlight = true;
       this.emit_({
         type: "session-init",
         sessionId: m.session_id ?? "",
@@ -216,7 +299,6 @@ export class AgentSession extends EventEmitter {
   }
 
   private handleAssistant(msg: Extract<SDKMessage, { type: "assistant" }>): void {
-    this.turnInFlight = true;
     const content = (msg.message?.content ?? []) as unknown[];
     for (const block of content) {
       const b = block as { type?: string; text?: string; name?: string; id?: string; input?: unknown };
@@ -236,7 +318,9 @@ export class AgentSession extends EventEmitter {
     }
     const usage = extractUsage(msg.message?.usage);
     if (usage) {
-      this.meter.addUsage(usage);
+      // The SDK delivers one API response as several messages sharing an id and
+      // identical usage; keying by id keeps the live meter from double counting.
+      this.meter.addUsage(usage, (msg.message as { id?: string } | undefined)?.id);
       this.emit_({ type: "usage", usage });
       this.checkBudgetMidTurn();
     }
@@ -250,14 +334,15 @@ export class AgentSession extends EventEmitter {
   }
 
   private handleResult(msg: Extract<SDKMessage, { type: "result" }>): void {
+    // result.usage is per-turn for the main loop; total_cost_usd is cumulative.
     const usage = extractUsage(msg.usage);
     const reported = typeof msg.total_cost_usd === "number" ? msg.total_cost_usd : undefined;
     const turnCostUsd = this.meter.completeTurn(reported);
-    this.turnInFlight = false;
 
-    // Ledger: one record per completed turn.
+    const queued = (msg as { queued_turn_count?: number }).queued_turn_count;
+    this.pendingTurns = typeof queued === "number" ? queued : Math.max(0, this.pendingTurns - 1);
+
     if (this.opts.onLedgerRecord && this.sessionId) {
-      const snap = this.meter.snapshot();
       this.opts.onLedgerRecord({
         ts: new Date().toISOString(),
         projectDir: this.opts.cwd,
@@ -269,7 +354,7 @@ export class AgentSession extends EventEmitter {
           cacheRead: usage?.cacheReadTokens ?? 0,
           cacheWrite: usage?.cacheWriteTokens ?? 0,
         },
-        costUsd: reported ?? snap.turnCostUsd,
+        costUsd: turnCostUsd,
       });
     }
 
@@ -282,12 +367,20 @@ export class AgentSession extends EventEmitter {
       subtype: msg.subtype,
     });
 
+    if (msg.subtype === "error_max_budget_usd") {
+      this.emit_({
+        type: "notice",
+        level: "error",
+        text: "Hard budget backstop reached — the engine stopped this turn. Use /budget to raise the limit.",
+      });
+    }
+
     // A wrap-up turn just ended → halt.
     if (this.governor) {
       const actions = this.governor.onTurnComplete();
       this.applyBudgetActions(actions);
     }
-    this.emit_({ type: "session-idle" });
+    if (!this.isBusy()) this.emit_({ type: "session-idle" });
   }
 
   private checkBudgetMidTurn(): void {
@@ -307,10 +400,11 @@ export class AgentSession extends EventEmitter {
         });
       } else if (action.type === "inject-wrapup") {
         this.emit_({ type: "notice", level: "warn", text: "Budget limit reached — asking the agent to wrap up." });
+        this.pendingTurns += 1;
         this.queue.pushText(action.message);
       } else if (action.type === "halt") {
         this.emit_({ type: "notice", level: "error", text: "Budget exhausted — tools are now blocked. Use /budget to raise the limit." });
-        if (this.turnInFlight) void this.interrupt();
+        if (this.isBusy()) void this.interrupt();
       }
     }
   }

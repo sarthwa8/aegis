@@ -34,6 +34,7 @@ const HELP = [
   "  /quit              exit",
   "",
   "  Esc                interrupt the agent mid-turn",
+  "  Ctrl+C             exit (prints the session cost and how to resume)",
 ];
 
 export async function runCommand(input: string, ctx: CommandContext): Promise<CommandResult> {

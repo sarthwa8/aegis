@@ -11,8 +11,10 @@ import { readValidated, writeAtomic } from "./io.js";
 
 export type { AegisConfig } from "./schema.js";
 
+export const DEFAULT_MODEL = "claude-opus-5-5";
+
 const DEFAULTS: AegisConfig = {
-  defaultModel: "claude-sonnet-5",
+  defaultModel: DEFAULT_MODEL,
 };
 
 /**
@@ -21,13 +23,18 @@ const DEFAULTS: AegisConfig = {
  * Callers surface the message and exit (see cli.ts).
  */
 export function loadConfig(): AegisConfig {
-  const loaded = readValidated(CONFIG_FILE, ConfigSchema);
-  return loaded ? { ...DEFAULTS, ...loaded } : { ...DEFAULTS };
+  return { ...DEFAULTS, ...(loadRawConfig() ?? {}) };
+}
+
+/** Only what the user wrote — no defaults merged in. */
+export function loadRawConfig(): AegisConfig | undefined {
+  return readValidated(CONFIG_FILE, ConfigSchema);
 }
 
 export function saveConfig(config: AegisConfig): void {
   ensureAegisDir();
-  writeAtomic(CONFIG_FILE, JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...config }, null, 2));
+  const { schemaVersion: _ignored, ...rest } = config;
+  writeAtomic(CONFIG_FILE, JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...rest }, null, 2) + "\n");
 }
 
 /**

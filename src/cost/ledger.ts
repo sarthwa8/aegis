@@ -3,6 +3,9 @@
 // Durability contract:
 //  - Appends use O_APPEND (Node 'a' flag), so concurrent writers from separate
 //    terminals never interleave within a line.
+//  - Chaining is read-last-hash-then-append, so it runs under an advisory lock:
+//    two sessions finishing a turn together must not both chain onto the same
+//    record, which would read as tampering forever after.
 //  - A crash mid-write leaves at most one torn trailing line; readLedger
 //    quarantines it (and any hand-corrupted line) instead of failing the report.
 //  - Every record carries a schema version `v` so future formats can migrate.
@@ -10,33 +13,76 @@
 import fs from "node:fs";
 import path from "node:path";
 import { LedgerRecordSchema, SCHEMA_VERSION, type LedgerRecord } from "../config/schema.js";
+import { withLock } from "../config/io.js";
 import { GENESIS_HASH, computeHash, verifyChain, type ChainVerification } from "./hashchain.js";
 
 export type { LedgerRecord } from "../config/schema.js";
 export type { ChainVerification } from "./hashchain.js";
 
+const TAIL_BYTES = 64 * 1024;
+
 export function appendRecord(file: string, rec: LedgerRecord): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  // Chain this record to the last one so any later tampering is detectable.
-  const prevHash = lastRecordHash(file);
-  const hash = computeHash(rec, prevHash);
-  const stamped: LedgerRecord = { v: SCHEMA_VERSION, ...rec, prevHash, hash };
-  // Self-heal: if a previous write was torn by a crash (no trailing newline),
-  // a naive append would concatenate onto it and corrupt THIS record too. Emit
-  // a leading newline first so the torn line stays isolated (and is quarantined
-  // on read) while the new record lands intact on its own line.
-  const prefix = needsLeadingNewline(file) ? "\n" : "";
-  // Single write call under O_APPEND → atomic per record on POSIX.
-  fs.appendFileSync(file, prefix + JSON.stringify(stamped) + "\n", "utf8");
+  withLock(
+    file,
+    () => {
+      const prevHash = lastRecordHash(file);
+      const hash = computeHash(rec, prevHash);
+      const stamped: LedgerRecord = { v: SCHEMA_VERSION, ...rec, prevHash, hash };
+      // Self-heal: if a previous write was torn by a crash (no trailing newline),
+      // a naive append would concatenate onto it and corrupt THIS record too.
+      const prefix = needsLeadingNewline(file) ? "\n" : "";
+      fs.appendFileSync(file, prefix + JSON.stringify(stamped) + "\n", "utf8");
+    },
+    { retries: 500 },
+  );
 }
 
 /** Hash of the last chained record in the ledger, or GENESIS if there is none. */
 function lastRecordHash(file: string): string {
+  let size: number;
+  try {
+    size = fs.statSync(file).size;
+  } catch {
+    return GENESIS_HASH;
+  }
+  if (size > TAIL_BYTES) {
+    const fromTail = lastHashIn(readTail(file, size));
+    if (fromTail) return fromTail;
+  }
   const { records } = readLedger(file);
   for (let i = records.length - 1; i >= 0; i--) {
     if (records[i].hash) return records[i].hash as string;
   }
   return GENESIS_HASH;
+}
+
+function readTail(file: string, size: number): string {
+  const fd = fs.openSync(file, "r");
+  try {
+    const buf = Buffer.alloc(TAIL_BYTES);
+    fs.readSync(fd, buf, 0, TAIL_BYTES, size - TAIL_BYTES);
+    const text = buf.toString("utf8");
+    // Drop the first (likely partial) line.
+    return text.slice(text.indexOf("\n") + 1);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function lastHashIn(text: string): string | undefined {
+  const lines = text.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    try {
+      const parsed = LedgerRecordSchema.safeParse(JSON.parse(line));
+      if (parsed.success && parsed.data.hash) return parsed.data.hash;
+    } catch {
+      // torn or corrupt line; keep scanning backwards
+    }
+  }
+  return undefined;
 }
 
 /** Verify the ledger's tamper-evidence chain. */

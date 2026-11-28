@@ -3,13 +3,21 @@
 // fatal, and the legacy sessions format migrates transparently.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { readValidated, writeAtomic, withLock } from "../src/config/io.js";
 import { ConfigError } from "../src/config/schema.js";
-import { appendRecord, readLedger, repairLedger, type LedgerRecord } from "../src/cost/ledger.js";
+import {
+  appendRecord,
+  readLedger,
+  repairLedger,
+  verifyLedger,
+  type LedgerRecord,
+} from "../src/cost/ledger.js";
 
 let dir: string;
 beforeEach(() => {
@@ -114,4 +122,39 @@ describe("ledger durability", () => {
     expect(records).toHaveLength(2);
     expect(skipped).toBe(0);
   });
+
+  it("keeps the chain valid on a ledger larger than the tail window", () => {
+    const f = path.join(dir, "ledger.jsonl");
+    for (let i = 0; i < 400; i++) appendRecord(f, rec(0.001 * i));
+    expect(fs.statSync(f).size).toBeGreaterThan(64 * 1024);
+    const chain = verifyLedger(f);
+    expect(chain).toMatchObject({ valid: true, chainedCount: 400 });
+  });
+
+  it("keeps the chain valid when several processes append at once", async () => {
+    const f = path.join(dir, "ledger.jsonl");
+    const ledgerModule = path.resolve(__dirname, "../src/cost/ledger.ts");
+    const worker = path.join(dir, "worker.mts");
+    fs.writeFileSync(
+      worker,
+      `import { appendRecord } from ${JSON.stringify(pathToFileURL(ledgerModule).href)};
+for (let i = 0; i < 25; i++) {
+  appendRecord(${JSON.stringify(f)}, {
+    ts: new Date().toISOString(), projectDir: "/p", sessionId: "w" + process.pid, model: "claude-haiku-4-5",
+    usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.001,
+  });
+}
+`,
+    );
+    const runs = Array.from({ length: 4 }, () =>
+      new Promise<number>((resolve, reject) => {
+        const child = spawn(process.execPath, ["--import", "tsx", worker], { stdio: "inherit" });
+        child.on("error", reject);
+        child.on("exit", (code) => resolve(code ?? 1));
+      }),
+    );
+    expect(await Promise.all(runs)).toEqual([0, 0, 0, 0]);
+    const chain = verifyLedger(f);
+    expect(chain).toMatchObject({ valid: true, chainedCount: 100 });
+  }, 30_000);
 });

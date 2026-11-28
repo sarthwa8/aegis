@@ -61,4 +61,26 @@ describe("pricing lookup", () => {
     });
     expect(cost).toBeCloseTo(0.1 + 1.25, 10);
   });
+
+  it.each([
+    ["claude-opus-5-5", 4, 20],
+    ["claude-opus-5", 5, 25],
+    ["claude-sonnet-5-5", 2, 10],
+    ["claude-sonnet-5", 2, 10],
+    ["claude-haiku-5-5", 0.1, 0.5],
+    ["claude-fable-5-2", 8, 40],
+    ["claude-fable-5-1", 10, 50],
+  ])("prices %s at $%s in / $%s out per MTok", (model, inRate, outRate) => {
+    expect(resolveRate(model)).toMatchObject({ in: inRate, out: outRate });
+  });
+
+  it("never prices a point release as its parent family", () => {
+    expect(resolveRate("claude-opus-5-5")?.in).not.toBe(resolveRate("claude-opus-5")?.in);
+    expect(resolveRate("claude-fable-5-2")?.in).not.toBe(resolveRate("claude-fable-5")?.in);
+  });
+
+  it("uses the published cache-read rate where it departs from 10% of input", () => {
+    expect(resolveRate("claude-opus-5-5")?.cacheRead).toBe(0.2);
+    expect(resolveRate("claude-sonnet-5-5")?.cacheRead).toBe(0.1);
+  });
 });

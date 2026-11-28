@@ -83,7 +83,7 @@ Set an org policy (admin role required):
 ```bash
 curl -X PUT "$AEGIS_CLOUD_URL/v1/policy" \
   -H "authorization: Bearer $ID_TOKEN" -H "content-type: application/json" \
-  -d '{"perSessionCapUsd":2.0,"modelAllowlist":["claude-sonnet-5","claude-haiku-4-5"]}'
+  -d '{"perSessionCapUsd":2.0,"modelAllowlist":["claude-sonnet-5-5","claude-haiku-5-5"]}'
 ```
 
 ## The fastest path: `./deploy.sh`

@@ -1,10 +1,10 @@
 // REPL entry point: wires the AgentSession to the Ink App, handles session
-// persistence, ledger writes, and the resume flow.
+// persistence, ledger writes, the resume flow, and a clean exit.
 
 import fs from "node:fs";
 import React from "react";
 import { render } from "ink";
-import { AgentSession } from "../session/agentSession.js";
+import { AgentSession, type SessionLike } from "../session/agentSession.js";
 import { App, setSessionLister } from "./App.js";
 import {
   upsertSession,
@@ -12,10 +12,12 @@ import {
   mostRecentSession,
   clearInterrupted,
   interruptedSessions,
+  markInterrupted,
 } from "../session/store.js";
 import { installCrashSafety } from "../session/crashSafety.js";
 import { appendRecord, readRecords, sessionSpend, todaySpend } from "../cost/ledger.js";
 import { LEDGER_FILE } from "../config/paths.js";
+import { formatUSD, isUnpriced } from "../cost/pricing.js";
 import type { LedgerRecord } from "../cost/ledger.js";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
@@ -28,23 +30,31 @@ export interface ReplOptions {
   debugJsonFile?: string;
 }
 
-export async function startRepl(opts: ReplOptions): Promise<void> {
-  const hasAuth =
+export function hasCredentials(): boolean {
+  return Boolean(
     process.env.ANTHROPIC_API_KEY ||
-    process.env.ANTHROPIC_AUTH_TOKEN ||
-    process.env.CLAUDE_CODE_USE_BEDROCK ||
-    process.env.CLAUDE_CODE_USE_ANTHROPIC_AWS ||
-    process.env.CLAUDE_CODE_USE_VERTEX ||
-    process.env.CLAUDE_CODE_USE_FOUNDRY;
-  if (!hasAuth) {
+      process.env.ANTHROPIC_AUTH_TOKEN ||
+      process.env.CLAUDE_CODE_USE_BEDROCK ||
+      process.env.CLAUDE_CODE_USE_ANTHROPIC_AWS ||
+      process.env.CLAUDE_CODE_USE_VERTEX ||
+      process.env.CLAUDE_CODE_USE_FOUNDRY,
+  );
+}
+
+function requireTty(): boolean {
+  if (process.stdin.isTTY) return true;
+  console.error('Interactive mode needs a terminal. For scripts and CI, use: aegis -p "<prompt>"');
+  process.exitCode = 1;
+  return false;
+}
+
+export async function startRepl(opts: ReplOptions): Promise<void> {
+  if (!hasCredentials()) {
     printOnboarding();
-    return;
-  }
-  if (!process.stdin.isTTY) {
-    console.error("Interactive mode needs a terminal. For scripts, use: aegis -p \"<prompt>\"");
     process.exitCode = 1;
     return;
   }
+  if (!requireTty()) return;
 
   const ledgerRecords = readRecords(LEDGER_FILE);
   const todayAtStart = todaySpend(ledgerRecords);
@@ -53,12 +63,16 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
   let resumeId = opts.resumeSessionId;
   if (!resumeId && opts.continueRecent) {
     resumeId = mostRecentSession(opts.cwd)?.sessionId;
+    if (!resumeId) console.error("No earlier session in this directory — starting a new one.");
   }
   const carriedOver = resumeId ? sessionSpend(ledgerRecords, resumeId) : 0;
 
   // Recovery: if the user isn't already resuming and a prior session in this
   // directory was killed mid-turn, surface it as a startup hint.
   const initialNotices: string[] = [];
+  if (isUnpriced(opts.model)) {
+    initialNotices.push(`No local price for ${opts.model}: the meter shows it as unpriced until the engine reports a cost.`);
+  }
   if (!resumeId) {
     const stranded = interruptedSessions(opts.cwd);
     if (stranded.length > 0) {
@@ -73,6 +87,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
     ? fs.createWriteStream(opts.debugJsonFile, { flags: "a" })
     : undefined;
 
+  const startedAt = new Date().toISOString();
   const buildSession = (resume?: string, carried = 0): AgentSession => {
     const s = new AgentSession({
       model: opts.model,
@@ -88,7 +103,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
           cwd: opts.cwd,
           firstPrompt: s.firstUserPrompt() || "(session)",
           model: rec.model,
-          startedAt: new Date().toISOString(),
+          startedAt,
           lastActive: new Date().toISOString(),
         });
       },
@@ -117,18 +132,15 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
     flush: () => debugStream?.end(),
   });
 
-  const renderApp = () => {
-    rerender(
-      React.createElement(App, {
-        session,
-        model: opts.model,
-        cwd: opts.cwd,
-        todayCostAtStart: todayAtStart,
-        onResume,
-        initialNotices,
-      }),
-    );
-  };
+  const element = () =>
+    React.createElement(App, {
+      session,
+      model: opts.model,
+      cwd: opts.cwd,
+      todayCostAtStart: todayAtStart,
+      onResume,
+      initialNotices,
+    });
 
   // Swap to a resumed session: dispose the current one, rebuild against the
   // chosen id, and re-render App with the new session (its effect re-subscribes).
@@ -137,20 +149,61 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
       const carried = sessionSpend(readRecords(LEDGER_FILE), sessionId);
       session = buildSession(sessionId, carried);
       session.start();
-      renderApp();
+      clearInterrupted(sessionId);
+      app.rerender(element());
     });
   };
 
-  const { rerender } = render(
+  const app = render(element());
+  await app.waitUntilExit();
+  // Ctrl+C or /quit: mark an in-flight turn, stop the engine, then report.
+  const id = session.currentSessionId();
+  if (session.isBusy() && id) markInterrupted(id);
+  await session.dispose();
+  debugStream?.end();
+  printExitSummary(session, opts.model);
+  process.exit(0);
+}
+
+export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Promise<void> {
+  if (!requireTty()) return;
+  const { DemoSession, DEMO_MODEL } = await import("../demo/demoSession.js");
+  const session = new DemoSession({ cwd: opts.cwd, stepDelayMs: opts.stepDelayMs });
+  session.start();
+  const app = render(
     React.createElement(App, {
       session,
-      model: opts.model,
+      model: DEMO_MODEL,
       cwd: opts.cwd,
-      todayCostAtStart: todayAtStart,
-      onResume,
-      initialNotices,
+      todayCostAtStart: 0,
+      onResume: () => {},
+      demo: true,
     }),
   );
+  await app.waitUntilExit();
+  await session.dispose();
+  console.log(
+    [
+      "",
+      "  That was a scripted demo — nothing was sent to an API or billed.",
+      "  To run Aegis on your own code:",
+      "",
+      "    export ANTHROPIC_API_KEY=sk-ant-...      # console.anthropic.com/settings/keys",
+      "    aegis --budget 1",
+      "",
+    ].join("\n"),
+  );
+  process.exit(0);
+}
+
+function printExitSummary(session: SessionLike, model: string): void {
+  const snap = session.meterSnapshot();
+  const id = session.currentSessionId();
+  if (snap.turns === 0 && !id) return;
+  const cost = isUnpriced(model) && snap.sessionCostUsd === 0 ? "unpriced" : formatUSD(session.liveCostUsd());
+  const lines = ["", `  Session ${cost} · ${snap.turns} turn${snap.turns === 1 ? "" : "s"} · ${model}`];
+  if (id) lines.push(`  Resume with: aegis --resume ${id}`);
+  console.log(lines.join("\n") + "\n");
 }
 
 function printOnboarding(): void {
@@ -158,14 +211,16 @@ function printOnboarding(): void {
     "",
     "  Aegis — a budget-governed coding agent. Powered by Claude.",
     "",
-    "  No ANTHROPIC_API_KEY found. To get started:",
+    "  No API credentials found. To get started:",
     "",
     "    1. Create a key at https://console.anthropic.com/settings/keys",
     "    2. export ANTHROPIC_API_KEY=sk-ant-...",
-    "    3. Run `aegis` again.",
+    "    3. Run `aegis --budget 1` (a $1 cap for the session).",
     "",
-    "  Third-party providers are also supported via the SDK's env flags",
-    "  (CLAUDE_CODE_USE_BEDROCK=1, CLAUDE_CODE_USE_VERTEX=1, etc.).",
+    "  Want to see it first? `aegis demo` runs a scripted session with no key and no cost.",
+    "",
+    "  Amazon Bedrock, Google Vertex AI and Microsoft Foundry work too:",
+    "  set CLAUDE_CODE_USE_BEDROCK=1, CLAUDE_CODE_USE_VERTEX=1 or CLAUDE_CODE_USE_FOUNDRY=1.",
     "",
   ];
   console.log(lines.join("\n"));

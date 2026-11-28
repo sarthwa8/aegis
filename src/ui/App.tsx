@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Static, Text, useApp, useInput } from "ink";
 import TextInput from "ink-text-input";
-import type { AgentSession } from "../session/agentSession.js";
+import type { SessionLike } from "../session/agentSession.js";
 import type {
   AppEvent,
   PermissionRequest,
@@ -24,24 +24,32 @@ interface TranscriptItem {
 }
 
 export interface AppProps {
-  session: AgentSession;
+  session: SessionLike;
   model: string;
   cwd: string;
   todayCostAtStart: number;
   onResume: (sessionId: string) => void;
   initialNotices?: string[];
+  /** Scripted demo: different banner and prompt hint. */
+  demo?: boolean;
 }
 
 export function App(props: AppProps): React.ReactElement {
-  const { session, cwd, todayCostAtStart, onResume, initialNotices } = props;
+  const { session, cwd, todayCostAtStart, onResume, initialNotices, demo } = props;
   const { exit } = useApp();
 
   const [items, setItems] = useState<TranscriptItem[]>([]);
   const [streaming, setStreaming] = useState("");
   const [mode, setMode] = useState<Mode>("idle");
   const [input, setInput] = useState("");
-  const [model, setModel] = useState(props.model);
-  const [sessionCost, setSessionCost] = useState(0);
+  const [model, setModelState] = useState(props.model);
+  const modelRef = useRef(props.model);
+  const setModel = (m: string) => {
+    modelRef.current = m;
+    setModelState(m);
+  };
+  const [sessionCost, setSessionCost] = useState(session.liveCostUsd());
+  const [runCost, setRunCost] = useState(0);
   const [budget, setBudget] = useState(session.budgetStatus());
 
   const [permission, setPermission] = useState<PermissionRequest | null>(null);
@@ -62,15 +70,22 @@ export function App(props: AppProps): React.ReactElement {
 
   const refreshCost = () => {
     setSessionCost(session.liveCostUsd());
+    setRunCost(session.spentThisRunUsd());
     setBudget(session.budgetStatus());
   };
 
   // Startup banner (once).
   useEffect(() => {
-    const banner: TranscriptItem[] = [
-      { id: nextId(), kind: "notice", text: `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`, level: "info" },
-      { id: nextId(), kind: "notice", text: "Type /help for commands · Esc interrupts the agent", level: "info" },
-    ];
+    const banner: TranscriptItem[] = demo
+      ? [
+          { id: nextId(), kind: "notice", text: `${AEGIS_NAME} v${AEGIS_VERSION} — demo mode`, level: "info" },
+          { id: nextId(), kind: "notice", text: "A scripted agent on the real budget engine. No API calls, nothing billed.", level: "info" },
+          { id: nextId(), kind: "notice", text: "Ask for anything, e.g. \"fix the flaky login test\", then press Enter.", level: "info" },
+        ]
+      : [
+          { id: nextId(), kind: "notice", text: `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`, level: "info" },
+          { id: nextId(), kind: "notice", text: "Type /help for commands · Esc interrupts the agent · Ctrl+C exits", level: "info" },
+        ];
     for (const note of initialNotices ?? []) {
       banner.push({ id: nextId(), kind: "notice", text: note, level: "warn" });
     }
@@ -101,8 +116,8 @@ export function App(props: AppProps): React.ReactElement {
           break;
         case "turn-complete":
           setStreaming("");
-          // A1: attribute the turn's cost inline so spend is felt per-action.
-          if (!isUnpriced(model) && e.turnCostUsd > 0) {
+          // Attribute the turn's cost inline so spend is felt per action.
+          if (!isUnpriced(modelRef.current) && e.turnCostUsd > 0) {
             pushItem("cost", `— ${formatUSD(e.turnCostUsd)} this turn`);
           }
           refreshCost();
@@ -154,7 +169,7 @@ export function App(props: AppProps): React.ReactElement {
           await session.setModel(m);
           setModel(m);
         },
-        getModel: () => model,
+        getModel: () => modelRef.current,
         setBudget: (usd) => {
           session.setBudget(usd);
           refreshCost();
@@ -187,8 +202,7 @@ export function App(props: AppProps): React.ReactElement {
     }
 
     pushItem("user", text);
-    session.send(text);
-    setMode("busy");
+    if (session.send(text)) setMode("busy");
   };
 
   // The single input path, dispatched by mode.
@@ -291,7 +305,7 @@ export function App(props: AppProps): React.ReactElement {
           model={model}
           cwd={cwd}
           sessionCostUsd={sessionCost}
-          todayCostUsd={todayCostAtStart + sessionCost}
+          todayCostUsd={todayCostAtStart + runCost}
           budget={budget}
           busy={mode === "busy"}
           unpriced={unpriced}
@@ -306,7 +320,15 @@ export function App(props: AppProps): React.ReactElement {
             onChange={setInput}
             onSubmit={submit}
             focus={composerActive}
-            placeholder={mode === "busy" ? "queue a follow-up… (Esc interrupts)" : "ask anything, or /help"}
+            placeholder={
+              mode === "busy"
+                ? "queue a follow-up… (Esc interrupts)"
+                : budget?.state === "halted"
+                  ? "budget exhausted — /budget <usd> to continue"
+                  : demo
+                    ? "fix the flaky login test"
+                    : "ask anything, or /help"
+            }
           />
         </Box>
       )}

@@ -4,14 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aegis — Budget-Governed Coding Agent</title>
-  <meta name="description" content="An AI coding agent for your terminal with a live budget meter that stops before you overspend. Powered by Claude." />
+  <meta name="description" content="A coding agent for your terminal with a budget it actually respects: live spend meter, graceful budget caps, honest pre-run estimates. Open source, powered by Claude." />
+  <link rel="canonical" href="https://sarthwa8.github.io/aegis/" />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://sarthwa8.github.io/aegis/" />
+  <meta property="og:image" content="https://sarthwa8.github.io/aegis/og.png" />
   <meta property="og:title" content="Aegis — ship code, never a surprise bill" />
   <meta property="og:description" content="An AI coding agent for your terminal that meters every token and stops gracefully at your budget. Powered by Claude." />
-  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://sarthwa8.github.io/aegis/og.png" />
   <meta name="twitter:title" content="Aegis — budget-governed coding agent" />
   <meta name="twitter:description" content="Ship code. Never a surprise bill. An AI coding agent that respects a spending limit." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <script>document.documentElement.classList.add("js")</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -97,9 +102,16 @@
     .mono { font-family: var(--mono); }
 
     /* reveal on scroll */
-    .reveal { opacity: 0; transform: translateY(20px); transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1); }
-    .reveal.in { opacity: 1; transform: none; }
-    @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+    .js .reveal { opacity: 0; transform: translateY(20px); transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1); }
+    .js .reveal.in { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) { .js .reveal { opacity: 1; transform: none; transition: none; } }
+
+    /* DEMO */
+    .demo { margin-top: 40px; display: grid; gap: 18px; justify-items: center; }
+    .demo figure { margin: 0; width: 100%; max-width: 980px; background: #14110B; border: 1px solid var(--line-2); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+    .demo img { display: block; width: 100%; height: auto; }
+    .demo figcaption { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); text-align: center; padding: 12px 16px; border-top: 1px solid #2a2318; background: #14110B; }
+    .demo .note { color: var(--ink-dim); font-size: 14.5px; max-width: 62ch; text-align: center; margin: 0; }
 
     /* NAV */
     .nav-outer { position: sticky; top: 0; z-index: 50; transition: background .25s, border-color .25s, backdrop-filter .25s; border-bottom: 1px solid transparent; }
@@ -275,7 +287,8 @@
           <a href="#difference" class="hide-sm">Why</a>
           <a href="#features" class="hide-sm">Features</a>
           <a href="#how" class="hide-sm">How</a>
-          <a href="#pricing">Pricing</a>
+          <a href="#pricing" class="hide-sm">Pricing</a>
+          <a href="https://github.com/sarthwa8/aegis">★ GitHub</a>
           <a href="#get" class="nav-cta">Install</a>
         </div>
       </nav>
@@ -285,7 +298,7 @@
   <div class="wrap">
     <header class="hero">
       <div>
-        <span class="badge"><span class="dot"></span> Open source · v0.2 · 102 tests green</span>
+        <span class="badge"><span class="dot"></span> Open source · MIT · v0.1</span>
         <h1>Ship code.<br><span class="dim">Never a surprise bill.</span></h1>
         <p class="lede">
           Aegis is an AI coding agent for your terminal — it reads your code, runs
@@ -295,15 +308,15 @@
         </p>
         <div class="cta-row">
           <span class="install">
-            <span class="dollar">$</span><code>npm install -g aegis</code>
-            <button class="copy-btn" data-copy="npm install -g aegis" aria-label="Copy install command">COPY</button>
+            <span class="dollar">$</span><code>npx aegis-code demo</code>
+            <button class="copy-btn" data-copy="npx aegis-code demo" aria-label="Copy demo command">COPY</button>
           </span>
-          <a href="#how" class="btn-ghost">See how it works ↓</a>
+          <a href="#demo" class="btn-ghost">Watch it run ↓</a>
         </div>
         <div class="assurances">
           <span><span class="tick">✓</span> Your API key, your machine</span>
           <span><span class="tick">✓</span> No telemetry</span>
-          <span><span class="tick">✓</span> MIT licensed</span>
+          <span><span class="tick">✓</span> Demo needs no API key</span>
         </div>
       </div>
 
@@ -319,7 +332,7 @@
             <p class="ln risk">⚠ Bash   rm -rf node_modules      flagged · high risk</p>
             <div class="statusline">
               <span class="sl-name">aegis</span>
-              <span>claude-sonnet-5 · my-app ·</span>
+              <span>claude-opus-5-5 · my-app ·</span>
               <span class="sl-cost">$<span id="cost">0.00</span></span>
               <span>·</span>
               <span class="track"><span class="fill" id="fill"></span></span>
@@ -340,6 +353,22 @@
   </div>
 
   <div class="wrap">
+    <!-- DEMO -->
+    <section class="section" id="demo">
+      <div class="section-head reveal">
+        <div class="eyebrow">See it run</div>
+        <h2>Warn at 80%. Wrap up at 100%. <span class="brass">Then stop.</span></h2>
+        <p>A $0.25 budget on Claude Opus 5.5. The agent fixes a flaky test, gets warned, is asked to wrap up, writes an honest done/not-done summary, and halts. Then <code>/budget 1</code> lets it finish.</p>
+      </div>
+      <div class="demo">
+        <figure>
+          <img src="demo.gif" width="1180" height="700" loading="lazy" alt="Aegis in a terminal: the agent greps, reads and edits a test file after a permission prompt showing the diff, runs the tests, receives a budget warning at 82 percent, wraps up at 100 percent with a summary, and halts at 112 percent. A new prompt is refused until /budget 1 raises the limit.">
+          <figcaption>aegis demo · a scripted agent on the real budget engine · no API calls, nothing billed</figcaption>
+        </figure>
+        <p class="note">Run the same thing yourself in 30 seconds: <code>npx aegis-code demo</code></p>
+      </div>
+    </section>
+
     <!-- DIFFERENCE -->
     <section class="section" id="difference">
       <div class="section-head reveal">
@@ -352,7 +381,7 @@
           <div class="h"><span class="label">A typical agent</span><span class="mono" style="color:var(--ink-faint)">no meter</span></div>
           <h3>Runs until it's done… or you stop it.</h3>
           <div class="bill">$14.80</div>
-          <div class="billnote">discovered at the end of the session</div>
+          <div class="billnote">illustrative · discovered at the end of the session</div>
           <ul>
             <li><span class="m">✗</span> Spend is invisible until the bill lands</li>
             <li><span class="m">✗</span> A failing-test loop can quietly cost dollars</li>
@@ -363,7 +392,7 @@
           <div class="h"><span class="label">Aegis</span><span class="mono brass">--budget 2.00</span></div>
           <h3>Runs until it's done, or your budget — whichever comes first.</h3>
           <div class="bill">$1.92</div>
-          <div class="billnote">watched live, stopped before the cap</div>
+          <div class="billnote">illustrative · watched live, stopped before the cap</div>
           <ul>
             <li><span class="m">✓</span> Live meter — every token priced as it streams</li>
             <li><span class="m">✓</span> Warns at 80%, wraps up at 100%, then halts</li>
@@ -427,7 +456,7 @@
         <h2>Four commands. No account, no dashboard, no card.</h2>
       </div>
       <div class="steps">
-        <div class="step reveal"><div class="n">01</div><h4>Install</h4><p><code>npm i -g aegis</code> — the engine ships bundled. Nothing else to set up.</p></div>
+        <div class="step reveal"><div class="n">01</div><h4>Install</h4><p><code>npm i -g aegis-code</code> — the engine ships bundled. Nothing else to set up.</p></div>
         <div class="step reveal"><div class="n">02</div><h4>Bring your key</h4><p><code>export ANTHROPIC_API_KEY=…</code> Your key stays on your machine.</p></div>
         <div class="step reveal"><div class="n">03</div><h4>Set a budget</h4><p><code>aegis --budget 0.50</code> then work as you would with any agent.</p></div>
         <div class="step reveal"><div class="n">04</div><h4>It respects it</h4><p>Watch the meter climb. At your limit it wraps up and stops — cleanly.</p></div>
@@ -455,16 +484,16 @@
           <a href="#get" class="pb solid">Install the CLI</a>
         </div>
         <div class="plan reveal">
-          <div class="pn">Team · self-hosted</div>
-          <div class="price">—</div>
-          <div class="pt">Spend governance for a whole team.</div>
+          <div class="pn">Team · self-hosted · beta</div>
+          <div class="price">$0<small> + your AWS bill</small></div>
+          <div class="pt">Spend governance for a whole team, in your own AWS account.</div>
           <ul>
             <li><span class="m">+</span> Tamper-evident shared ledger &amp; per-dev budgets</li>
             <li><span class="m">+</span> Policy-as-code — caps &amp; model allowlists</li>
-            <li><span class="m">+</span> Org dashboard &amp; audit-ready reports</li>
+            <li><span class="m">+</span> Org dashboard: spend by developer, project, model, day</li>
             <li><span class="m">+</span> Deploys to your own AWS in one command</li>
           </ul>
-          <a href="#get" class="pb line">Join the waitlist</a>
+          <a href="https://github.com/sarthwa8/aegis/tree/main/cloud#readme" class="pb line">Read the deploy guide</a>
         </div>
       </div>
     </section>
@@ -494,7 +523,7 @@
         </details>
         <details>
           <summary>Which models does it support?<span class="pm">+</span></summary>
-          <div class="a">Any Claude model the Agent SDK supports — switch live with <span class="mono">/model</span>. The meter prices each one correctly, and pre-run estimates can even show what a task would cost on a cheaper model.</div>
+          <div class="a">Any Claude model the Agent SDK supports — switch live with <span class="mono">/model</span>. The meter prices each one, and <span class="mono">aegis estimate -m &lt;model&gt;</span> shows what a task could cost on a cheaper one before you run it.</div>
         </details>
       </div>
     </section>
@@ -503,10 +532,10 @@
     <section class="closer" id="get">
       <div class="eyebrow">Get started</div>
       <h2>Give your coding agent a spending limit.</h2>
-      <p class="sub">Install it, set a budget, and never wonder what a session cost again.</p>
+      <p class="sub">Install it, set a budget, and never wonder what a session cost again. Then run <code>aegis --budget 1</code>.</p>
       <span class="install">
-        <span class="dollar">$</span><code>npm install -g aegis</code>
-        <button class="copy-btn" data-copy="npm install -g aegis" aria-label="Copy install command">COPY</button>
+        <span class="dollar">$</span><code>npm install -g aegis-code</code>
+        <button class="copy-btn" data-copy="npm install -g aegis-code" aria-label="Copy install command">COPY</button>
       </span>
     </section>
 
@@ -519,7 +548,7 @@
         Aegis
       </div>
       <div class="fnote">
-        <a href="#" class="u">GitHub</a> · <a href="#" class="u">Docs</a> · Powered by Claude.
+        <a href="https://github.com/sarthwa8/aegis" class="u">GitHub</a> · <a href="https://github.com/sarthwa8/aegis#readme" class="u">Docs</a> · <a href="https://www.npmjs.com/package/aegis-code" class="u">npm</a> · Powered by Claude.
         Aegis is an independent project built on the Claude Agent SDK and is not affiliated with Anthropic.
       </div>
     </footer>
@@ -549,7 +578,15 @@
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
       }, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
-      reveals.forEach(function (el) { io.observe(el); });
+      reveals.forEach(function (el) {
+        // Anything already on screen shows immediately; the rest animates in.
+        var r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) el.classList.add("in");
+        else io.observe(el);
+      });
+      // Never leave content hidden if the observer is throttled (background
+      // tabs, link previews, screenshot tools).
+      setTimeout(function () { reveals.forEach(function (el) { el.classList.add("in"); }); }, 2500);
     }
 
     // Hero budget meter

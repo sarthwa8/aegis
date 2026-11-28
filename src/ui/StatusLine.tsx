@@ -1,3 +1,4 @@
+import path from "node:path";
 import React from "react";
 import { Box, Text } from "ink";
 import { formatUSD } from "../cost/pricing.js";
@@ -20,7 +21,7 @@ function budgetBar(fraction: number, width = 10): string {
 
 export function StatusLine(props: StatusLineProps): React.ReactElement {
   const { model, cwd, sessionCostUsd, todayCostUsd, budget, busy, unpriced } = props;
-  const dir = cwd.split("/").slice(-1)[0] || cwd;
+  const dir = path.basename(cwd) || cwd;
 
   let budgetColor: "green" | "yellow" | "red" = "green";
   if (budget) {
@@ -43,6 +44,7 @@ export function StatusLine(props: StatusLineProps): React.ReactElement {
         <Text color={budgetColor}>
           {" "}
           · {budgetBar(budget.fraction)} {Math.round(budget.fraction * 100)}% of {formatUSD(budget.limitUsd)}
+          {budget.state === "halted" ? " · halted" : budget.state === "wrapping_up" ? " · wrapping up" : ""}
         </Text>
       )}
     </Box>

@@ -1,55 +1,62 @@
 # Releasing Aegis
 
-Three GitHub Actions workflows automate quality, publishing, and deployment.
-
 ## CI — the quality gate (`ci.yml`)
 
-Runs on every push to `main` and every PR. Four parallel jobs typecheck, test,
-and build the **CLI**, **cloud** control plane, and **dashboard**, and run
-`terraform fmt`/`validate` on the infra. Nothing merges red. No secrets needed.
+Runs on every push to `main` and every pull request:
 
-## Publish the CLI to npm (`release-cli.yml`)
+- **CLI**: typecheck, test and build on Linux (Node 20, 22, 24), macOS and Windows.
+- **Package smoke test**: `npm pack`, install the tarball globally, and run the installed `aegis` binary, the same way users get it.
+- **Cloud**, **Dashboard**: typecheck, test, build.
+- **Terraform**: `fmt -check` and `validate`.
 
-Fires on a version tag. To cut a release:
+No secrets needed.
+
+## Publish to npm (`release-cli.yml`)
+
+The package is **`aegis-code`**, and it installs the `aegis` command.
 
 ```bash
-# bump "version" in package.json, commit, then:
-git tag v0.2.0
-git push origin v0.2.0
+# 1. Move "Unreleased" entries in CHANGELOG.md under the new version.
+npm version patch          # or minor / major: bumps package.json, commits, tags vX.Y.Z
+git push --follow-tags
 ```
 
-The workflow reinstalls, re-runs typecheck/test/build, and `npm publish`es with
-**provenance** (a signed, verifiable link from the package back to this commit
-and workflow).
+The tag triggers the workflow. It checks that the tag matches `package.json`, reruns typecheck, test and build, publishes with **npm provenance** (a signed link from the package back to the exact commit and workflow), and creates a GitHub Release with generated notes.
 
-**Prerequisites**
-- Repo secret **`NPM_TOKEN`** — an npm *automation* token with publish rights.
-- The package name in `package.json` (`aegis-agent`) must be available/owned on
-  npm. `aegis` itself is taken — pick and claim your final name before the first
-  real tag (the site/README say `aegis`; keep them in sync with the package name).
-- Provenance requires a public repo and the `id-token: write` permission (already
-  set in the workflow).
+**One-time setup:** create an npm *granular access token* with publish rights for `aegis-code` and save it as the repo secret `NPM_TOKEN`:
 
-## Deploy the cloud (`deploy-cloud.yml`)
+```bash
+gh secret set NPM_TOKEN --repo sarthwa8/aegis
+```
 
-**Manual and approval-gated** — trigger it from the Actions tab, choose a region,
-and approve the `production` environment prompt. (Infrastructure changes should
-be deliberate, never a side effect of a tag.) It assumes an AWS role via OIDC,
-`terraform apply`s the stack, then builds the dashboard, writes its `config.js`
-from the Terraform outputs, syncs it to S3, and invalidates CloudFront.
+### Publishing from a laptop instead
 
-**Prerequisites**
-- Repo secret **`AWS_DEPLOY_ROLE_ARN`** — an IAM role that trusts GitHub's OIDC
-  provider (`token.actions.githubusercontent.com`) for this repo, with
-  permissions to manage the stack (DynamoDB, Lambda, IAM, API Gateway, Cognito,
-  S3, CloudFront).
-- A **remote Terraform backend** (S3 + DynamoDB lock). CI runs are ephemeral, so
-  local state would be lost between runs — see `cloud/infra/backend.tf.example`.
-- A GitHub **environment named `production`** with a required reviewer, so a human
-  approves each apply.
+For the very first release, or without CI:
 
-### Deploying from a laptop instead
+```bash
+npm login
+npm publish --access public      # prepublishOnly runs typecheck, test and build first
+```
 
-For a first deploy or local iteration you don't need any of the CI secrets — just
-AWS credentials and Terraform. Follow `cloud/README.md`; local state is fine
-there. Move to the workflow once the backend and role are set up.
+A laptop publish has no provenance attestation. Prefer the tag workflow once `NPM_TOKEN` is set.
+
+## Landing page (`pages.yml`)
+
+Pushing changes to `cloud/site/`, `docs/demo.gif` or `docs/og.png` to `main` deploys the landing page to GitHub Pages at <https://sarthwa8.github.io/aegis/>. Repo settings → Pages → Source must be **GitHub Actions**.
+
+## Deploy the team tier (`deploy-cloud.yml`)
+
+**Manual and approval-gated.** Trigger it from the Actions tab, choose a region, and approve the `production` environment prompt. It assumes an AWS role via OIDC, runs `terraform apply`, builds the dashboard, syncs it to S3, and invalidates CloudFront.
+
+Prerequisites:
+- Repo secret **`AWS_DEPLOY_ROLE_ARN`**: an IAM role that trusts GitHub's OIDC provider for this repo.
+- A **remote Terraform backend** (S3 + DynamoDB lock), because CI runners are ephemeral. See `cloud/infra/backend.tf.example`.
+- A GitHub **environment named `production`** with a required reviewer.
+
+For a first deploy from a laptop, `cloud/deploy.sh` does everything with local state. Keep `terraform.tfstate` somewhere safe: it is the only record of what Terraform created.
+
+## Re-recording the demo GIF
+
+```bash
+npm run build && vhs docs/demo.tape
+```

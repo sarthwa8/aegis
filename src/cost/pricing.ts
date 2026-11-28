@@ -14,31 +14,36 @@ export interface TokenUsage {
 export interface Rate {
   in: number;
   out: number;
-  cacheRead: number; // ~0.1x input rate
-  cacheWrite: number; // ~1.25x input rate (5m TTL)
+  cacheRead: number;
+  cacheWrite: number; // 5-minute cache write, 1.25x input
 }
 
-function rate(inPerM: number, outPerM: number): Rate {
-  return {
-    in: inPerM,
-    out: outPerM,
-    cacheRead: inPerM * 0.1,
-    cacheWrite: inPerM * 1.25,
-  };
+function rate(inPerM: number, outPerM: number, cacheReadPerM = inPerM * 0.1): Rate {
+  return { in: inPerM, out: outPerM, cacheRead: cacheReadPerM, cacheWrite: inPerM * 1.25 };
 }
 
-// Claude model prices as of 2026-07. Keys are matched exact-first, then by
-// longest prefix, so dated ids like claude-haiku-4-5-20251001 price correctly.
-const PRICING: Record<string, Rate> = {
-  "claude-fable-5": rate(10.0, 50.0),
-  "claude-opus-4-8": rate(5.0, 25.0),
-  "claude-opus-4-7": rate(5.0, 25.0),
-  "claude-opus-4-6": rate(5.0, 25.0),
-  "claude-opus-4-5": rate(5.0, 25.0),
-  "claude-sonnet-5": rate(3.0, 15.0),
-  "claude-sonnet-4-6": rate(3.0, 15.0),
-  "claude-sonnet-4-5": rate(3.0, 15.0),
-  "claude-haiku-4-5": rate(1.0, 5.0),
+// Anthropic first-party prices as of 2026-11. Keys are matched exact-first,
+// then by longest prefix, so dated ids price correctly and claude-opus-5-5 can
+// never fall through to claude-opus-5. Haiku 5.5's long-prompt tier (>100K) is
+// not modeled; the SDK's reported cost covers it.
+export const BUILTIN_PRICING: Readonly<Record<string, Rate>> = {
+  "claude-fable-5-2": rate(8, 40, 0.2),
+  "claude-fable-5-1": rate(10, 50),
+  "claude-fable-5": rate(10, 50),
+  "claude-mythos-5-2": rate(8, 40, 0.2),
+  "claude-mythos-5-1": rate(10, 50),
+  "claude-opus-5-5": rate(4, 20, 0.2),
+  "claude-opus-5": rate(5, 25),
+  "claude-opus-4-8": rate(5, 25),
+  "claude-opus-4-7": rate(5, 25),
+  "claude-opus-4-6": rate(5, 25),
+  "claude-opus-4-5": rate(5, 25),
+  "claude-sonnet-5-5": rate(2, 10, 0.1),
+  "claude-sonnet-5": rate(2, 10),
+  "claude-sonnet-4-6": rate(3, 15),
+  "claude-sonnet-4-5": rate(3, 15),
+  "claude-haiku-5-5": rate(0.1, 0.5),
+  "claude-haiku-4-5": rate(1, 5),
 };
 
 let overrides: Record<string, Rate> = {};
@@ -54,7 +59,7 @@ export function setPricingOverrides(table: Record<string, Rate>): void {
  * sibling (the -flash vs -flash-lite bug class).
  */
 export function resolveRate(model: string): Rate | undefined {
-  const table = { ...PRICING, ...overrides };
+  const table = { ...BUILTIN_PRICING, ...overrides };
   if (table[model]) return table[model];
   let best: Rate | undefined;
   let bestLen = -1;
@@ -82,6 +87,11 @@ export function costUSD(model: string, u: TokenUsage): number {
 /** True when we have no price for the model — meter shows "unpriced" instead of $0.00. */
 export function isUnpriced(model: string): boolean {
   return resolveRate(model) === undefined;
+}
+
+/** Model ids with a built-in price, for `aegis models` and error hints. */
+export function knownModels(): string[] {
+  return Object.keys({ ...BUILTIN_PRICING, ...overrides });
 }
 
 export function formatUSD(n: number): string {

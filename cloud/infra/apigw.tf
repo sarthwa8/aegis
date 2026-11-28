@@ -69,10 +69,10 @@ resource "aws_apigatewayv2_stage" "default" {
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.api.arn
     format = jsonencode({
-      requestId    = "$context.requestId"
-      routeKey     = "$context.routeKey"
-      status       = "$context.status"
-      responseLat  = "$context.responseLatency"
+      requestId      = "$context.requestId"
+      routeKey       = "$context.routeKey"
+      status         = "$context.status"
+      responseLat    = "$context.responseLatency"
       integrationErr = "$context.integration.error"
     })
   }

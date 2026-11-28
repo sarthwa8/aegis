@@ -1,28 +1,32 @@
 {
-  "name": "aegis-agent",
+  "name": "aegis-code",
   "version": "0.1.0",
-  "description": "Aegis — a budget-governed coding agent for your terminal. Powered by Claude.",
+  "description": "A coding agent for your terminal with a budget it actually respects. Live spend meter, graceful budget caps, honest pre-run estimates. Powered by Claude.",
   "type": "module",
   "license": "MIT",
-  "author": "Sarthak Sukhral",
+  "author": "Sarthak Sukhral (https://github.com/sarthwa8)",
   "keywords": [
     "ai",
     "agent",
     "coding-agent",
-    "cli",
     "claude",
+    "anthropic",
+    "claude-agent-sdk",
+    "cli",
+    "terminal",
     "budget",
     "cost",
-    "finops",
-    "terminal"
+    "cost-control",
+    "llm-cost",
+    "finops"
   ],
-  "homepage": "https://github.com/sarthaksukhral/aegis#readme",
+  "homepage": "https://sarthwa8.github.io/aegis/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sarthaksukhral/aegis.git"
+    "url": "git+https://github.com/sarthwa8/aegis.git"
   },
   "bugs": {
-    "url": "https://github.com/sarthaksukhral/aegis/issues"
+    "url": "https://github.com/sarthwa8/aegis/issues"
   },
   "bin": {
     "aegis": "dist/cli.js"
@@ -30,24 +34,25 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=20"
   },
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   },
   "scripts": {
     "build": "tsup",
     "dev": "tsx src/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "demo": "tsx src/cli.ts demo",
     "prepublishOnly": "npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.205",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.332",
     "commander": "^12.1.0",
     "ink": "^5.2.1",
     "ink-text-input": "^6.0.0",

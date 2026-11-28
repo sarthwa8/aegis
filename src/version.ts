@@ -1,3 +1,5 @@
-export const AEGIS_VERSION = "0.1.0";
+import { version } from "../package.json";
+
+export const AEGIS_VERSION: string = version;
 export const AEGIS_NAME = "Aegis";
-export const AEGIS_TAGLINE = "A budget-governed coding agent. Powered by Claude.";
+export const AEGIS_TAGLINE = "A budget-governed coding agent for your terminal. Powered by Claude.";

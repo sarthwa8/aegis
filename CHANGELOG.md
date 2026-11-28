@@ -1,36 +1,36 @@
 # Changelog
 
 All notable changes to Aegis are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
+[Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added — Team tier (cloud)
-- **Tamper-evident ledger.** The local spend ledger is SHA-256 hash-chained;
-  `aegis doctor` verifies the chain. The canonical serialization is pinned by a
-  vector test shared with the cloud verifier so the two can never drift.
-- **`aegis login` / `sync` / `logout` / `policy`.** Sync pushes only the records
-  after the last-synced hash, refuses to sync a locally-broken chain, and
-  auto-realigns on a server head mismatch. Cognito auth via the IDP JSON API.
-- **Serverless control plane** (`cloud/`) — ingest / report / policy Lambdas,
-  DynamoDB single-table store with idempotent hash-keyed writes and an
-  optimistic-locked chain head, and Terraform for the whole stack (DynamoDB,
-  Cognito, API Gateway + JWT authorizer, least-privilege IAM).
-- **Org spend dashboard** (`cloud/dashboard/`) — a static SPA: spend by
-  developer / project / model / day, and policy view/edit for admins.
+## [0.1.0] — 2026-11-29
 
-### Added — v0.2 trust
-- Fail-loud config validation (a bad budget errors instead of running unbudgeted).
-- Ledger durability: atomic writes, advisory locking, self-healing appends,
-  `aegis gc`. Crash-safe accounting with `/resume` recovery.
-- Per-turn cost in the transcript; risk flags and diff previews in permission
-  prompts; `aegis doctor`.
+First public release, published to npm as `aegis-code` (the command is `aegis`).
 
-### Added — v0.1 core
-- Interactive terminal agent on the Claude Agent SDK: streaming, permission
-  prompts, sessions, slash commands, one-shot `-p` mode.
-- Cost governance: live meter, graceful budget caps, pre-run estimates, local
-  spend ledger and `aegis spend` reports.
+### Added
+- **Interactive coding agent** on the Claude Agent SDK: streaming output, permission prompts (allow once, always allow, deny with a reason), sessions with `--continue` and `--resume`, slash commands, and crash recovery.
+- **Live spend meter**: session spend, today's spend and a budget bar in the status line, plus each turn's cost inline.
+- **Budget governor**: `--budget` warns at 80%, gives the agent one wrap-up turn at 100%, then halts. A halt blocks every tool call *and* refuses new prompts until `/budget` raises the cap. The SDK's native hard stop sits at 130% as a backstop.
+- **`aegis estimate`**: a no-cache worst case, a with-caching ceiling, and the median and p90 of your own past sessions in the project. No API call. `--json` output.
+- **Hash-chained spend ledger** (`~/.aegis/ledger.jsonl`) with `aegis spend` (`--by project|model|day`, `--days`, `--json`), integrity checks in `aegis doctor`, and repair via `aegis gc`.
+- **`aegis demo`**: a scripted session on the real budget engine. No API key, nothing billed.
+- **`aegis config`** to set a default budget and model, and **`aegis models`** to list built-in prices.
+- **One-shot mode for scripts and CI**: `aegis -p` is read-only by default. Exit code `3` means the budget stopped the run, and `--json` prints a machine-readable result.
+- **Safer permission prompts**: line diffs for edits, and risk flags for `rm -rf`, `curl | sh`, `sudo`, force-push, `chmod 777`, writes outside the project, and reads of `$ANTHROPIC_*`.
+- **Team tier (beta, self-hosted)**: `aegis login`, `sync`, `policy`, `logout`, and a serverless control plane in `cloud/` (Lambda, DynamoDB, Cognito, Terraform) that re-verifies each device's ledger chain before recording spend. Includes an org dashboard.
 
-[Unreleased]: https://github.com/sarthaksukhral/aegis/commits/main
+### Fixed (before release)
+- The ledger recorded the SDK's *cumulative* session cost on every turn, which inflated `aegis spend`. Each record now holds that turn's own cost.
+- Resumed sessions double-counted earlier spend, because the SDK's first result after a resume can include the transcript's history. Reconciliation now detects this.
+- The live meter double-counted API responses that the SDK delivers as several messages with identical usage, which could fire the budget warning early.
+- `/budget` raised the governor's limit but not the SDK's hard stop. Raising the budget now rebuilds the hard stop, and the hard stop accounts for spend already incurred.
+- `--budget abc`, `--budget 0` and `--budget $5` silently ran *unbudgeted*. Budgets are now parsed strictly (`$5` is accepted) and invalid values are rejected.
+- Two sessions finishing a turn at the same moment could fork the ledger's hash chain. Appends now run under an advisory lock.
+- Ctrl+C could leave the process hanging on the engine subprocess. Exiting now closes it and prints the session's cost and a resume command.
+- The price table was out of date. It now covers Claude Opus 5.5 and 5, Sonnet 5.5 and 5, Haiku 5.5, and Fable 5.2 and 5.1, with their published cache-read rates.
+
+[Unreleased]: https://github.com/sarthwa8/aegis/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sarthwa8/aegis/releases/tag/v0.1.0

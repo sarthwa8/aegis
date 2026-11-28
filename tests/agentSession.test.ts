@@ -18,10 +18,11 @@ const initMsg = {
   uuid: "u1",
 };
 
-function assistantMsg(text: string, usage?: Record<string, number>) {
+function assistantMsg(text: string, usage?: Record<string, number>, id?: string) {
   return {
     type: "assistant",
     message: {
+      id,
       role: "assistant",
       content: [{ type: "text", text }],
       usage,
@@ -73,13 +74,14 @@ interface Harness {
   feed: (msg: unknown) => void;
 }
 
-function makeHarness(budgetUsd?: number): Harness {
+function makeHarness(budgetUsd?: number, carriedOverUsd?: number): Harness {
   const events: AppEvent[] = [];
   const ledger: LedgerRecord[] = [];
   const session = new AgentSession({
     model: "claude-haiku-4-5",
     cwd: "/tmp/x",
     budgetUsd,
+    carriedOverUsd,
     onLedgerRecord: (rec) => ledger.push(rec),
   });
   session.onEvent((e) => events.push(e));
@@ -152,6 +154,40 @@ describe("AgentSession message translation", () => {
     h.feed(resultMsg(20)); // the wrap-up turn ends
     expect(h.session.budgetStatus()?.state).toBe("halted");
     expect(h.session.isHalted()).toBe(true);
+  });
+
+  it("writes each turn's own cost to the ledger, not the SDK's running total", () => {
+    const h = makeHarness();
+    h.feed(initMsg);
+    h.feed(resultMsg(0.042));
+    h.feed(resultMsg(0.1)); // cumulative: this turn cost 0.058
+    expect(h.ledger.map((r) => r.costUsd)).toEqual([expect.closeTo(0.042, 8), expect.closeTo(0.058, 8)]);
+    expect(h.session.meterSnapshot().sessionCostUsd).toBeCloseTo(0.1, 8);
+  });
+
+  it("counts usage once per API message across its content-block messages", () => {
+    const h = makeHarness();
+    h.feed(initMsg);
+    const usage = { input_tokens: 1000, output_tokens: 100 };
+    h.feed(assistantMsg("let me look", usage, "msg_a"));
+    h.feed(assistantMsg("(tool call block)", usage, "msg_a"));
+    expect(h.session.liveCostUsd()).toBeCloseTo(0.0015, 6);
+  });
+
+  it("refuses new prompts once the budget has halted the session", () => {
+    const h = makeHarness(0.05);
+    h.feed(initMsg);
+    h.feed(assistantMsg("expensive", { input_tokens: 55_000, output_tokens: 0 }));
+    h.feed(resultMsg(0.055));
+    expect(h.session.isHalted()).toBe(true);
+    expect(h.session.send("keep going")).toBe(false);
+    expect(h.events.at(-1)).toMatchObject({ type: "notice", level: "error" });
+  });
+
+  it("sizes the SDK backstop against spend already incurred", () => {
+    const h = makeHarness(1.0, 0.5); // resumed with $0.50 already spent
+    const opts = (h.session as unknown as { buildOptions: () => { maxBudgetUsd?: number } }).buildOptions();
+    expect(opts.maxBudgetUsd).toBeCloseTo(1.3 - 0.5, 8);
   });
 
   it("surfaces auth-failed assistant messages without crashing", () => {

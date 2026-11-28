@@ -1,96 +1,156 @@
-# Aegis
+<h1 align="center">Aegis</h1>
 
-**A budget-governed coding agent for your terminal. Powered by Claude.**
+<p align="center">
+  <strong>A coding agent for your terminal with a budget it actually respects.</strong><br>
+  Live spend meter · budget caps that end with a summary, not a half-written file · honest estimates before you run.
+</p>
 
-Aegis is an interactive coding agent — it reads your code, edits files, runs
-commands, and asks permission before doing anything sensitive — with one thing
-no mainstream agent CLI does well: **cost governance built into the product**.
+<p align="center">
+  <a href="https://www.npmjs.com/package/aegis-code"><img alt="npm" src="https://img.shields.io/npm/v/aegis-code?color=c9a24a&label=npm"></a>
+  <a href="https://github.com/sarthwa8/aegis/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sarthwa8/aegis/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-c9a24a"></a>
+  <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-c9a24a">
+</p>
 
-- **Live cost meter** in the status bar: session spend, today's spend, and a
-  budget bar, updated as tokens stream.
-- **Hard budget caps that stop gracefully.** `--budget 0.50` warns at 80%,
-  then at 100% tells the agent to finish or safely abandon the current change
-  and summarize — one wrap-up turn, then tools are blocked. Exhaustion is a
-  recorded, explained stop, never a silent kill (a native SDK backstop at 130%
-  guards against a runaway wrap-up turn).
-- **Pre-run estimates with honest numbers.** `aegis estimate "..."` prints a
-  worst-case ceiling (pure arithmetic) and a typical figure (median of your
-  own prior sessions in this project) — never a fake single prediction. No API
-  call is made.
-- **Local spend ledger.** Every turn appends to `~/.aegis/ledger.jsonl`;
-  `aegis spend --by project|model|day` reports on it. No telemetry — the
-  ledger never leaves your machine.
-
-Built on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk),
-which bundles the same engine that powers Claude Code — so Aegis gets
-best-in-class tool execution, permissions, sessions, and CLAUDE.md/skills
-compatibility for free, and spends its complexity budget on cost governance.
-
-> **Status: working prototype.** Core harness + cost engine built and
-> unit-tested (33 tests). Interactive REPL needs a live-credential smoke pass.
-> Not yet published to npm.
-
-## Install & run (development)
-
-```bash
-npm install
-npm run build
-
-export ANTHROPIC_API_KEY=sk-ant-...   # console.anthropic.com/settings/keys
-
-node dist/cli.js                       # interactive REPL
-node dist/cli.js -p "explain this repo"          # one-shot, read-only
-node dist/cli.js -p "fix the bug" --allow-write  # one-shot, can edit
-node dist/cli.js --budget 0.50                   # REPL with a 50¢ cap
-node dist/cli.js estimate "refactor the auth module"
-node dist/cli.js spend --by day
-```
-
-Bedrock / Vertex / Foundry work via the SDK's env flags
-(`CLAUDE_CODE_USE_BEDROCK=1`, `CLAUDE_CODE_USE_VERTEX=1`, …).
-
-## In the REPL
-
-| Input | Effect |
-|---|---|
-| plain text | send to the agent |
-| `Esc` | interrupt the agent mid-turn |
-| `/help` | commands |
-| `/model [name]` | show / switch model live |
-| `/cost` | session spend + budget state |
-| `/budget <usd>` | set or raise the cap |
-| `/resume [n]` | list / resume prior sessions in this directory |
-| `/clear` | fresh conversation |
-
-Permission prompts offer **allow once / always allow (persists to
-`.claude/settings.local.json`) / deny** — deny sends your reason back to the
-agent so it can adjust.
-
-## Architecture
-
-```
-UI (Ink/React)         src/ui/       renders, collects input; single useInput state machine
-Session (plain TS)     src/session/  long-lived query() over a push InputQueue; translates
-                                     SDK messages → AppEvents; permission bridge; crash
-                                     recovery via resume
-Cost (pure TS)         src/cost/     pricing (longest-prefix lookup), meter (SDK-cost
-                                     reconciliation), budget governor (ok→warned→
-                                     wrapping_up→halted), JSONL ledger, estimators
-```
-
-The cost layer imports neither the SDK nor React — it's 100% unit-testable,
-and it's where the product lives. Pricing can be patched without a release via
-`~/.aegis/pricing.json`.
-
-## Development
-
-```bash
-npm run dev        # tsx, no build step
-npm test           # vitest (cost engine, input queue, event translation)
-npm run typecheck
-```
+<p align="center">
+  <img src="docs/demo.gif" alt="Aegis demo: the agent fixes a flaky test, the budget warns at 82%, asks the agent to wrap up at 100%, then halts; /budget 1 lets it continue." width="880">
+  <br>
+  <sub><code>aegis demo</code> — a scripted agent running on the real budget engine. No API key, nothing billed.</sub>
+</p>
 
 ---
 
-*Aegis is an independent project built on the Claude Agent SDK — it is not
-Claude Code and not an Anthropic product.*
+Coding agents spend money non-deterministically. One prompt becomes forty tool calls, every turn re-sends the whole conversation, and you find out what it cost when the invoice arrives. Hitting Ctrl+C to stop the bleeding leaves a half-edited file and no explanation.
+
+Aegis is an interactive coding agent, built on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), the same engine that powers Claude Code. It reads your code, edits files, runs commands, and asks before anything sensitive. What it adds is **cost governance designed into the product**: you set a budget, watch it live, and when the money runs out the agent finishes or safely abandons its current change and tells you what's done and what isn't.
+
+## Try it in 30 seconds
+
+```bash
+npx aegis-code demo
+```
+
+No API key needed. The demo is a scripted agent, but everything around it is real: the meter, the budget governor, the permission prompts and the `/budget` recovery.
+
+## Install
+
+```bash
+npm install -g aegis-code          # Node 20+; installs the `aegis` command
+export ANTHROPIC_API_KEY=sk-ant-...  # https://console.anthropic.com/settings/keys
+aegis --budget 1                     # an interactive session capped at $1
+```
+
+Amazon Bedrock, Google Vertex AI and Microsoft Foundry work too: set `CLAUDE_CODE_USE_BEDROCK=1`, `CLAUDE_CODE_USE_VERTEX=1` or `CLAUDE_CODE_USE_FOUNDRY=1` with that platform's usual credentials.
+
+## What you get
+
+**A live meter.** The status bar shows session spend, today's spend across every session, and a budget bar, updated as tokens stream. Each turn's cost is printed inline as it completes.
+
+**A budget that lands the plane.** `--budget 0.50` doesn't just kill the process at 50¢:
+
+| Spend | What happens |
+|---|---|
+| 80% | A warning; nothing is blocked. |
+| 100% | The agent is told, in plain words, to stop starting new work, finish or safely abandon the current change, and summarize what's done and what remains. It gets one turn to do it. |
+| That turn ends | **Halted.** Every tool call is denied at the permission boundary and new prompts are refused, because even a text-only reply costs money. `/budget 2` raises the cap and picks up where it left off. |
+| 120% mid-turn | If the wrap-up turn itself runs away, it's stopped. |
+| 130% | The SDK's native hard stop, sized to the spend already incurred. A backstop that should never fire. |
+
+**Honest estimates, before you spend anything.** Example output; the "Typical" line appears once a project has history:
+
+```text
+$ aegis estimate "add rate limiting to the login route"
+
+aegis estimate  ·  claude-opus-5-5
+
+  Worst case     ≤ $7.17     15 turns at full output, nothing cached
+  With caching   ≤ $3.31     same 15 turns, history re-read from the prompt cache
+  Typical here   ~ $0.38     median of 14 sessions in this project · p90 $1.12 · ~6 turns
+
+  No API call was made. Cap it with: aegis --budget 2
+```
+
+The ceilings are arithmetic on how the API actually bills (every turn re-sends the history). "Typical" is the median and p90 of *your own* past sessions in this project. You get both, clearly labeled, and never a single made-up number.
+
+**A spend ledger you can trust.** Every turn is appended to `~/.aegis/ledger.jsonl`. Each record is SHA-256 hash-chained to the one before it, so an edited or reordered record is detectable, and `aegis doctor` checks the chain. `aegis spend --by project|model|day` reports on it. Nothing leaves your machine.
+
+**Permission prompts you can actually evaluate.** Edits show a line diff before you approve them. Shell commands are flagged when they look dangerous: `rm -rf`, `curl … | sh`, `sudo`, force-push, `chmod 777`, writes outside the project, reads of `$ANTHROPIC_*`. Choose allow once, always allow (saved to `.claude/settings.local.json`), or deny with a reason the agent sees.
+
+<p align="center"><img src="docs/permission-prompt.png" alt="An Aegis permission prompt showing a one-line diff of the proposed edit, with allow once, always allow and deny options." width="760"></p>
+
+**Built for scripts and CI.**
+
+```bash
+aegis -p "summarize what changed in src/ since main" --budget 0.25 --json
+```
+
+One-shot mode is read-only unless you pass `--allow-write`. It exits `0` on success, `1` on error and **`3` when the budget stopped the run**, so a CI job can gate on spend. `--json` prints `{ result, costUsd, budgetExhausted, turns, sessionId, … }`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `aegis` | Interactive session. `--budget <usd>`, `-m <model>`, `-c` to continue the last session here, `-r <id>` to resume one. |
+| `aegis -p "<prompt>"` | One prompt, non-interactive. `--allow-write`, `--json`, `--budget`. |
+| `aegis demo` | The scripted tour. No key, no cost. |
+| `aegis estimate "<task>"` | Worst case, with-caching and typical cost. No API call. `--max-turns`, `--json`. |
+| `aegis spend` | Spend from your ledger. `--by project\|model\|day`, `--days 7`, `--json`. |
+| `aegis models` | Every model Aegis can price, with per-token rates. |
+| `aegis config` | Show settings. `aegis config set budget 2`, `aegis config set model claude-sonnet-5-5`, `aegis config unset budget`. |
+| `aegis doctor` | Checks credentials, config, and the integrity of your spend data. |
+| `aegis gc` | Quarantines corrupt ledger lines (e.g. after a crash mid-write). |
+
+Inside a session: `/cost`, `/budget <usd>`, `/model [name]`, `/resume [n]`, `/clear`, `/help`, `/quit`. **Esc** interrupts the agent; **Ctrl+C** exits and prints the session's cost and how to resume it.
+
+## Configuration
+
+`aegis config set budget 2` makes every session start with a $2 cap. Pass `--budget` to override it for one session.
+
+Prices ship with Aegis and are used for the live meter and estimates. When the engine reports its own cost at the end of a turn, that figure wins. To add a model or correct a price without waiting for a release, create `~/.aegis/pricing.json` (USD per million tokens):
+
+```json
+{
+  "my-fine-tuned-model": { "in": 3, "out": 15, "cacheRead": 0.3, "cacheWrite": 3.75 }
+}
+```
+
+Your project's `CLAUDE.md` and `.claude/settings.json` are honored, because Aegis runs on the same engine as Claude Code.
+
+## Team tier (self-hosted, optional)
+
+If a team wants one view of what its agents cost, `cloud/` contains a serverless control plane for your own AWS account: API Gateway, Lambda, DynamoDB and Cognito, all in Terraform. `aegis sync` pushes the hash-chained ledger, and the server **re-verifies the chain against the last head it stored for that device before recording anything**. A tampered or reordered ledger is rejected, so an org can trust a spend rollup sourced from laptops it doesn't control. Only spend metadata ever leaves a machine: never source code, prompts, or API keys. It also serves org-wide policy (per-session and per-developer daily caps, model allow and block lists) and a dashboard. See [`cloud/README.md`](cloud/README.md). It's newer than the CLI; treat it as beta.
+
+## Privacy
+
+No telemetry. The CLI talks to the model provider you configure and nothing else. Your ledger, sessions and settings live in `~/.aegis/`. The team tier is opt-in and receives only what you explicitly `aegis sync`.
+
+## FAQ
+
+**How is this different from Claude Code?** Aegis runs on the Claude Agent SDK, so the agent loop, tools and permissions come from the same engine. The difference is everything around cost: the live meter, the wrap-up-then-halt budget, estimates, the verifiable ledger, and exit codes for CI. Aegis is an independent project and not an Anthropic product.
+
+**Are the numbers exact?** They are the engine's own cost estimates, reconciled turn by turn, and they track closely. Your Anthropic Console invoice is the billing record of truth.
+
+**What happens to my code when the budget runs out?** The agent gets one turn to finish or back out of its current change and write a summary. Then tools are blocked, so nothing is left half-applied by a hard kill.
+
+**Which models?** Any Claude model the SDK supports. `aegis models` lists the ones with built-in prices. The default is `claude-opus-5-5`; change it with `-m` or `aegis config set model`.
+
+## How it's built
+
+```
+src/ui/        Ink (React for terminals) — one input state machine, presentational dialogs
+src/session/   the only code that touches raw SDK messages; translates them into app events,
+               runs the permission bridge, recovers from crashes by resuming the session
+src/cost/      pure TypeScript, no SDK or UI imports — pricing, the live meter, the budget
+               governor, estimates, the hash-chained ledger
+cloud/         the optional team control plane (Lambda + DynamoDB + Cognito, Terraform)
+```
+
+The cost layer is fully unit-tested, including multi-process ledger appends and resumed-session cost reconciliation. CI runs on Linux, macOS and Windows.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Good first areas: price-table updates, more risk patterns, and Windows polish.
+
+## License
+
+[MIT](LICENSE) © Sarthak Sukhral. Aegis is an independent project built on the Claude Agent SDK. It is not affiliated with or endorsed by Anthropic.

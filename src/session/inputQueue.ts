@@ -32,6 +32,11 @@ export class InputQueue implements AsyncIterable<SDKUserMessage> {
     this.push(userMessage(text));
   }
 
+  /** Remove and return a buffered message without waiting, if one is queued. */
+  takeBuffered(): SDKUserMessage | undefined {
+    return this.buffer.shift();
+  }
+
   /** End the stream; the consuming query() will finish its current turn and stop. */
   end(): void {
     this.closed = true;

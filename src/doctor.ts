@@ -2,11 +2,12 @@
 // Read-only except it never mutates; safe to run anytime.
 
 import fs from "node:fs";
-import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { AEGIS_DIR, CONFIG_FILE, LEDGER_FILE } from "./config/paths.js";
 import { readLedger, verifyLedger } from "./cost/ledger.js";
 import { loadConfig } from "./config/settings.js";
+import { isUnpriced } from "./cost/pricing.js";
+import { AEGIS_VERSION } from "./version.js";
 import { ConfigError } from "./config/schema.js";
 
 type Status = "ok" | "warn" | "fail";
@@ -23,17 +24,20 @@ export function runDoctor(): number {
     checkAuth(),
     checkTty(),
     checkEngine(),
-    checkDocker(),
     checkAegisDir(),
     checkConfig(),
+    checkModel(),
     checkLedger(),
   ];
 
+  const tty = Boolean(process.stdout.isTTY);
   const glyph: Record<Status, string> = { ok: "✓", warn: "!", fail: "✗" };
-  const color: Record<Status, string> = { ok: "\x1b[32m", warn: "\x1b[33m", fail: "\x1b[31m" };
-  const reset = "\x1b[0m";
+  const color: Record<Status, string> = tty
+    ? { ok: "\x1b[32m", warn: "\x1b[33m", fail: "\x1b[31m" }
+    : { ok: "", warn: "", fail: "" };
+  const reset = tty ? "\x1b[0m" : "";
 
-  console.log("\nAegis doctor\n");
+  console.log(`\nAegis doctor · v${AEGIS_VERSION}\n`);
   for (const c of checks) {
     console.log(`  ${color[c.status]}${glyph[c.status]}${reset} ${c.label}${c.detail ? ` — ${c.detail}` : ""}`);
     if (c.fix && c.status !== "ok") console.log(`      → ${c.fix}`);
@@ -79,14 +83,6 @@ function checkEngine(): Check {
   }
 }
 
-function checkDocker(): Check {
-  try {
-    const out = execFileSync("docker", ["--version"], { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
-    return { status: "ok", label: "Docker (for --sandbox)", detail: out };
-  } catch {
-    return { status: "warn", label: "Docker (for --sandbox)", detail: "not found", fix: "Optional — only needed for sandboxed execution mode." };
-  }
-}
 
 function checkAegisDir(): Check {
   try {
@@ -109,6 +105,17 @@ function checkConfig(): Check {
       return { status: "fail", label: "Config", detail: err.detail, fix: `Fix or delete ${CONFIG_FILE}.` };
     }
     return { status: "fail", label: "Config", detail: (err as Error).message };
+  }
+}
+
+function checkModel(): Check {
+  try {
+    const model = loadConfig().defaultModel ?? "";
+    return isUnpriced(model)
+      ? { status: "warn", label: "Default model", detail: `${model} (no local price)`, fix: "Add a rate in ~/.aegis/pricing.json, or `aegis config set model <id>` (see `aegis models`)." }
+      : { status: "ok", label: "Default model", detail: model };
+  } catch {
+    return { status: "warn", label: "Default model", detail: "config unreadable" };
   }
 }
 

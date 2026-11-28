@@ -1,53 +1,115 @@
-// `aegis spend` and `aegis estimate` — the CLI-side cost governance surface.
+// `aegis spend`, `aegis estimate`, `aegis models` — the CLI-side cost
+// governance surface. Each returns a process exit code.
 
 import { readRecords, aggregate, todaySpend } from "./cost/ledger.js";
-import { LEDGER_FILE } from "./config/paths.js";
-import { formatUSD } from "./cost/pricing.js";
-import { worstCaseCeilingUSD, typicalFromLedger } from "./cost/estimate.js";
+import { LEDGER_FILE, PRICING_FILE } from "./config/paths.js";
+import { formatUSD, knownModels, resolveRate } from "./cost/pricing.js";
+import { approxTokens, ceilings, typicalFromLedger } from "./cost/estimate.js";
 
-export function runSpendReport(opts: { by: "project" | "model" | "day"; days?: number }): void {
+const dim = (s: string) => (process.stdout.isTTY ? `\x1b[2m${s}\x1b[0m` : s);
+const bold = (s: string) => (process.stdout.isTTY ? `\x1b[1m${s}\x1b[0m` : s);
+
+export function runSpendReport(opts: { by: "project" | "model" | "day"; days?: number; json?: boolean }): number {
   const records = readRecords(LEDGER_FILE);
-  if (records.length === 0) {
-    console.log("No spend recorded yet. Run some sessions first.");
-    return;
-  }
   const rows = aggregate(records, { by: opts.by, sinceDays: opts.days });
+  const total = rows.reduce((sum, r) => sum + r.costUsd, 0);
+
+  if (opts.json) {
+    console.log(JSON.stringify({ by: opts.by, days: opts.days ?? null, totalUsd: total, todayUsd: todaySpend(records), rows }, null, 2));
+    return 0;
+  }
+  if (records.length === 0) {
+    console.log("No spend recorded yet. Every Aegis turn is logged to ~/.aegis/ledger.jsonl as it completes.");
+    return 0;
+  }
+  if (rows.length === 0) {
+    console.log(`No spend in the last ${opts.days} day${opts.days === 1 ? "" : "s"}.`);
+    return 0;
+  }
+
   const label = opts.by === "project" ? "Project" : opts.by === "model" ? "Model" : "Day";
-  const keyWidth = Math.max(label.length, ...rows.map((r) => r.key.length));
+  const keyWidth = Math.min(60, Math.max(label.length, ...rows.map((r) => r.key.length)));
+  const fit = (s: string) => (s.length > keyWidth ? "…" + s.slice(s.length - keyWidth + 1) : s);
 
   console.log("");
-  console.log(`${label.padEnd(keyWidth)}   ${"Cost".padStart(10)}   ${"Turns".padStart(6)}   ${"In/Out tokens".padStart(18)}`);
-  console.log("-".repeat(keyWidth + 42));
-  let total = 0;
+  console.log(bold(`${label.padEnd(keyWidth)}   ${"Cost".padStart(10)}   ${"Turns".padStart(6)}   ${"In/Out tokens".padStart(15)}`));
   for (const r of rows) {
-    total += r.costUsd;
     const toks = `${fmtK(r.inputTokens)}/${fmtK(r.outputTokens)}`;
-    console.log(`${r.key.padEnd(keyWidth)}   ${formatUSD(r.costUsd).padStart(10)}   ${String(r.turns).padStart(6)}   ${toks.padStart(18)}`);
+    console.log(`${fit(r.key).padEnd(keyWidth)}   ${formatUSD(r.costUsd).padStart(10)}   ${String(r.turns).padStart(6)}   ${toks.padStart(15)}`);
   }
-  console.log("-".repeat(keyWidth + 42));
-  console.log(`${"TOTAL".padEnd(keyWidth)}   ${formatUSD(total).padStart(10)}`);
-  console.log(`\nToday: ${formatUSD(todaySpend(records))}`);
+  console.log(dim("-".repeat(keyWidth + 41)));
+  console.log(`${"Total".padEnd(keyWidth)}   ${formatUSD(total).padStart(10)}`);
+  console.log(dim(`\nToday: ${formatUSD(todaySpend(records))}${opts.days ? ` · window: last ${opts.days}d` : ""}`));
+  return 0;
 }
 
-export function runEstimate(opts: {
-  prompt: string;
-  model: string;
-  cwd: string;
-  maxTurns: number;
-}): void {
-  const ceiling = worstCaseCeilingUSD({ model: opts.model, maxTurns: opts.maxTurns });
-  const records = readRecords(LEDGER_FILE);
-  const typical = typicalFromLedger(records, opts.cwd, opts.model);
-
-  console.log("");
-  console.log(`Model:    ${opts.model}`);
-  console.log(`Ceiling:  ≤ ${formatUSD(ceiling)}  (worst case: ${opts.maxTurns} turns at full output)`);
-  if (typical) {
-    console.log(`Typical:  ~ ${formatUSD(typical.medianSessionUsd)}  (median of ${typical.sessions} prior session${typical.sessions === 1 ? "" : "s"} here)`);
-  } else {
-    console.log(`Typical:  no history for this project yet`);
+export function runEstimate(opts: { prompt: string; model: string; cwd: string; maxTurns: number; json?: boolean }): number {
+  const promptTokens = approxTokens(opts.prompt);
+  const c = ceilings({ model: opts.model, maxTurns: opts.maxTurns, promptTokens });
+  if (!c) {
+    console.error(
+      `No price known for "${opts.model}". Run \`aegis models\` for priced models, ` +
+        `or add a rate for it in ${PRICING_FILE}.`,
+    );
+    return 1;
   }
-  console.log(`\nNo API calls were made.`);
+  const typical = typicalFromLedger(readRecords(LEDGER_FILE), opts.cwd, opts.model);
+
+  if (opts.json) {
+    console.log(JSON.stringify({ model: opts.model, maxTurns: opts.maxTurns, promptTokens, ...c, typical: typical ?? null }, null, 2));
+    return 0;
+  }
+
+  const n = `${opts.maxTurns} turn${opts.maxTurns === 1 ? "" : "s"}`;
+  console.log("");
+  console.log(`${bold("aegis estimate")}  ${dim("·")}  ${opts.model}`);
+  console.log("");
+  console.log(`  Worst case     ≤ ${formatUSD(c.noCacheUsd).padEnd(9)} ${dim(`${n} at full output, nothing cached`)}`);
+  console.log(`  With caching   ≤ ${formatUSD(c.cachedUsd).padEnd(9)} ${dim(`same ${n}, history re-read from the prompt cache`)}`);
+  if (typical) {
+    const s = `${typical.sessions} session${typical.sessions === 1 ? "" : "s"}`;
+    console.log(
+      `  Typical here   ~ ${formatUSD(typical.medianSessionUsd).padEnd(9)} ${dim(
+        `median of ${s} in this project · p90 ${formatUSD(typical.p90SessionUsd)} · ~${typical.medianTurns} turns`,
+      )}`,
+    );
+  } else {
+    console.log(`  Typical here     ${dim("no history for this project and model yet")}`);
+  }
+  console.log(dim(`\n  No API call was made. Cap it with: aegis --budget ${suggestBudget(c.cachedUsd, typical?.p90SessionUsd)}`));
+  return 0;
+}
+
+export function runModels(opts: { json?: boolean }): number {
+  const rows = knownModels()
+    .map((id) => ({ id, rate: resolveRate(id)! }))
+    .sort((a, b) => b.rate.in - a.rate.in || a.id.localeCompare(b.id));
+  if (opts.json) {
+    console.log(JSON.stringify(rows.map((r) => ({ model: r.id, ...r.rate })), null, 2));
+    return 0;
+  }
+  const w = Math.max(...rows.map((r) => r.id.length));
+  console.log("");
+  console.log(bold(`${"Model".padEnd(w)}   ${"Input".padStart(7)}   ${"Output".padStart(7)}   ${"Cache read".padStart(10)}`));
+  for (const r of rows) {
+    console.log(
+      `${r.id.padEnd(w)}   ${money(r.rate.in).padStart(7)}   ${money(r.rate.out).padStart(7)}   ${money(r.rate.cacheRead).padStart(10)}`,
+    );
+  }
+  console.log(dim(`\nUSD per million tokens. Override or add models in ${PRICING_FILE}.`));
+  return 0;
+}
+
+/** A round budget a little above the likely cost — a starting point, not advice. */
+export function suggestBudget(cachedCeilingUsd: number, p90Usd?: number): string {
+  const basis = Math.max(p90Usd ?? 0, cachedCeilingUsd * 0.5);
+  const steps = [0.25, 0.5, 1, 2, 3, 5, 10, 20, 50];
+  const pick = steps.find((s) => s >= basis) ?? Math.ceil(basis);
+  return Number.isInteger(pick) ? String(pick) : pick.toFixed(2);
+}
+
+function money(n: number): string {
+  return `$${n < 1 ? n.toFixed(2) : n % 1 === 0 ? n.toFixed(0) : n.toFixed(2)}`;
 }
 
 function fmtK(n: number): string {

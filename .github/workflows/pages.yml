@@ -34,7 +34,7 @@ jobs:
           cp -R cloud/site/. _site/
           cp docs/demo.gif _site/demo.gif
           cp docs/og.png _site/og.png
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

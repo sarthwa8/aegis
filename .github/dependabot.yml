@@ -1,23 +1,42 @@
+# Routine minor/patch updates arrive as one grouped PR per package per month.
+# Major versions (Ink, Commander, TypeScript, Vite, ...) are upgraded by hand,
+# deliberately, because they change APIs the CLI depends on.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      agent-sdk:
-        patterns: ["@anthropic-ai/*"]
-      dev:
-        dependency-type: development
+      cli:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /cloud
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      cloud:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /cloud/dashboard
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      dashboard:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

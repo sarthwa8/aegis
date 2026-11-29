@@ -49,12 +49,12 @@ describe("Codex sessions", () => {
     expect(s.limits).toMatchObject({ plan: "plus", primary: { usedPercent: 42.5, windowMinutes: 300 }, secondary: { usedPercent: 18 } });
   });
   it("turns apply_patch calls into edits and shell calls into commands", () => {
-    expect(s.edits).toEqual([{ file: "/work/api/src/orders.ts", added: ["const limit = Number(q.limit ?? 20);", "const offset = Number(q.offset ?? 0);"], ts: "2026-11-28T09:01:00.000Z", prompt: "add pagination to orders" }]);
+    expect(s.edits).toEqual([{ file: path.join("/work/api", "src/orders.ts"), added: ["const limit = Number(q.limit ?? 20);", "const offset = Number(q.offset ?? 0);"], ts: "2026-11-28T09:01:00.000Z", prompt: "add pagination to orders" }]);
     expect(s.commands).toEqual(["npm test"]);
   });
   it("handles added and multi-file patches", () => {
     const e = patchEdits("*** Begin Patch\n*** Add File: a.ts\n+one\n*** Update File: b.ts\n+two\n*** Delete File: c.ts\n*** End Patch", "/r", "t", "p");
-    expect(e.map((x) => [x.file, x.added])).toEqual([["/r/a.ts", ["one"]], ["/r/b.ts", ["two"]]]);
+    expect(e.map((x) => [x.file, x.added])).toEqual([[path.join("/r", "a.ts"), ["one"]], [path.join("/r", "b.ts"), ["two"]]]);
   });
 });
 

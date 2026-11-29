@@ -2,9 +2,11 @@ import Link from "next/link";
 import { CopyCommand } from "./components/CopyCommand";
 import { GITHUB } from "./components/Chrome";
 import { asset } from "@/lib/base";
+import { DotField, Spotlight, Tilt } from "./components/Effects";
 
 function Shot({ src, w, h, alt }: { src: string; w: number; h: number; alt: string }) {
   return (
+    <Tilt>
     <figure className="shot">
       <div className="shot-bar" aria-hidden="true">
         <span />
@@ -13,8 +15,18 @@ function Shot({ src, w, h, alt }: { src: string; w: number; h: number; alt: stri
       </div>
       <img src={asset(src)} width={w} height={h} alt={alt} loading="lazy" />
     </figure>
+    </Tilt>
   );
 }
+
+const AGENTS: [string, boolean][] = [
+  ["Claude Code", false],
+  ["Codex", false],
+  ["OpenCode", true],
+  ["Cursor", true],
+  ["Gemini CLI", true],
+  ["GitHub Copilot", true],
+];
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
@@ -51,7 +63,15 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
 
 export default function Home() {
   return (
-    <div className="page">
+    <>
+    <div className="hero-band">
+      <DotField />
+      <div className="aurora" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page">
       <section className="hero">
         <h1>Know what your coding agents did, and keep them on the same page.</h1>
         <p className="lede">
@@ -59,7 +79,9 @@ export default function Home() {
           your code they wrote, and keeps every agent working from the same project notes.
         </p>
         <div className="actions">
-          <CopyCommand command="npx penny-code" label="Copy the command that runs Penny" />
+          <div className="star-border">
+            <CopyCommand command="npx penny-code" label="Copy the command that runs Penny" />
+          </div>
           <Link className="btn btn-plain" href="/docs">
             Read the docs
           </Link>
@@ -78,18 +100,27 @@ export default function Home() {
           Run <code>penny</code> in any project for a one-screen summary.
         </p>
       </div>
+      </div>
+    </div>
+
+    <div className="page">
 
       <section className="works" aria-labelledby="works-h">
         <p className="k" id="works-h">
           Works alongside
         </p>
-        <div className="chips">
-          <span className="chip">Claude Code</span>
-          <span className="chip">Codex</span>
-          <span className="chip tier2">OpenCode</span>
-          <span className="chip tier2">Cursor</span>
-          <span className="chip tier2">Gemini CLI</span>
-          <span className="chip tier2">GitHub Copilot</span>
+        <div className="marquee">
+          <div className="marquee-track">
+            {[0, 1].map((k) => (
+              <div className="chips" key={k} aria-hidden={k === 1 ? true : undefined}>
+                {AGENTS.map(([name, tier]) => (
+                  <span key={name} className={`chip${tier ? " tier2" : ""}`}>
+                    {name}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
         <p className="fine">Usage, AI blame and handoffs read Claude Code and Codex sessions. Shared notes reach all six.</p>
       </section>
@@ -104,34 +135,34 @@ export default function Home() {
           <p>They&apos;re very good at the work. They&apos;re less good at telling you about it afterwards.</p>
         </div>
         <ul className="problems">
-          <li>
+          <Spotlight as="li">
             <span className="dot">?</span>
             <div>
               <strong>How much did I use?</strong>
               Plans have limits that reset every few hours, and it&apos;s hard to see how close you are until you hit one.
             </div>
-          </li>
-          <li>
+          </Spotlight>
+          <Spotlight as="li">
             <span className="dot">?</span>
             <div>
               <strong>Who wrote this line?</strong>
               Weeks later, git says you wrote it. You don&apos;t remember asking for it, or why.
             </div>
-          </li>
-          <li>
+          </Spotlight>
+          <Spotlight as="li">
             <span className="dot">?</span>
             <div>
               <strong>Why does each agent need telling again?</strong>
               Each agent reads its own instructions file, so “we use pnpm” has to be repeated in every one.
             </div>
-          </li>
-          <li>
+          </Spotlight>
+          <Spotlight as="li">
             <span className="dot">?</span>
             <div>
               <strong>Where did we leave off?</strong>
               When a session ends or you switch agents, the next one starts from nothing.
             </div>
-          </li>
+          </Spotlight>
         </ul>
       </section>
 
@@ -225,7 +256,7 @@ export default function Home() {
               Try it: <code>penny handoff</code>, then <code>penny pickup --to codex</code>
             </p>
           </div>
-          <div className="note-card">
+          <Spotlight className="note-card">
             <div className="file">.penny/handoffs/2026-11-29-14-12-7f3a91c2.md</div>
             <h4>Handoff: let users cancel an order before it ships</h4>
             <dl>
@@ -242,7 +273,7 @@ export default function Home() {
             <div className="then">
               <CopyCommand command="penny pickup --to codex" />
             </div>
-          </div>
+          </Spotlight>
         </div>
       </section>
 
@@ -272,24 +303,24 @@ export default function Home() {
           <p>You need Node.js 20 or newer, and a coding agent you&apos;ve already used on this machine.</p>
         </div>
         <ol className="steps">
-          <li className="step">
+          <Spotlight as="li" className="step">
             <h3>Install</h3>
             <p>
               <code>npm install -g penny-code</code> gives you the <code>penny</code> command. Or try it once with <code>npx penny-code</code>.
             </p>
-          </li>
-          <li className="step">
+          </Spotlight>
+          <Spotlight as="li" className="step">
             <h3>Look around</h3>
             <p>
               Run <code>penny</code> inside a project. You&apos;ll see this week&apos;s usage, recent sessions there, and what to set up next.
             </p>
-          </li>
-          <li className="step">
+          </Spotlight>
+          <Spotlight as="li" className="step">
             <h3>Set up what helps</h3>
             <p>
               Add a project note with <code>penny memory add</code>, or the Claude Code status line with <code>penny cc install</code>.
             </p>
-          </li>
+          </Spotlight>
         </ol>
       </section>
 
@@ -316,6 +347,7 @@ export default function Home() {
       </section>
 
       <section className="closer" aria-labelledby="close-h">
+        <DotField spacing={22} />
         <h2 id="close-h">Try it on a project you&apos;ve already worked on.</h2>
         <p>Penny reads history your agents already wrote, so it has something to show you from the first run.</p>
         <div className="actions">
@@ -326,5 +358,6 @@ export default function Home() {
         </div>
       </section>
     </div>
+    </>
   );
 }

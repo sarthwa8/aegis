@@ -236,3 +236,76 @@ table.data .muted { font-size: 13px; }
 .callout { margin-top: 16px; background: var(--accent-wash); border-radius: 10px; padding: 14px 16px; color: var(--ink-2); font-size: 15.5px; }
 ol.steps { list-style: none; padding: 0; margin-bottom: 0; }
 .note-card dd { margin: 0; }
+
+/* ---------- effects ---------- */
+.dotfield { position: absolute; inset: 0; display: block; pointer-events: none; }
+
+/* dark hero band with dot field + aurora */
+.hero-band { position: relative; overflow: hidden; background: #0c0f0d; color: #fff; padding-bottom: 72px; isolation: isolate; }
+.hero-band::after { content: ""; position: absolute; inset: auto 0 0 0; height: 120px; background: linear-gradient(to bottom, transparent, rgba(12, 15, 13, 0.6)); pointer-events: none; z-index: -1; }
+.hero-band .dotfield { z-index: -1; }
+.hero-band .page { position: relative; }
+.aurora { position: absolute; inset: -20% -10% auto; height: 120%; z-index: -2; filter: blur(70px); opacity: 0.75; pointer-events: none; }
+.aurora span { position: absolute; border-radius: 50%; mix-blend-mode: screen; animation: drift 22s ease-in-out infinite alternate; }
+.aurora span:nth-child(1) { width: 52vw; height: 40vw; left: -6vw; top: -8vw; background: radial-gradient(circle, rgba(19, 160, 98, 0.55), transparent 65%); }
+.aurora span:nth-child(2) { width: 40vw; height: 34vw; right: -4vw; top: 4vw; background: radial-gradient(circle, rgba(180, 105, 46, 0.42), transparent 65%); animation-duration: 28s; animation-delay: -6s; }
+.aurora span:nth-child(3) { width: 36vw; height: 30vw; left: 30vw; top: 22vw; background: radial-gradient(circle, rgba(40, 120, 170, 0.28), transparent 65%); animation-duration: 34s; animation-delay: -12s; }
+@keyframes drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(6vw, 3vw) scale(1.12); } 100% { transform: translate(-4vw, 5vw) scale(0.94); } }
+.hero-band .hero h1 { color: #fff; background: linear-gradient(180deg, #ffffff 30%, #b9d8c7); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.hero-band .hero .lede { color: #c3cac5; }
+.hero-band .hero .reassure { color: #8d968f; }
+.hero-band .btn-plain { background: rgba(255, 255, 255, 0.06); color: #fff; border-color: rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px); }
+.hero-band .btn-plain:hover { border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); }
+.hero-band .caption { color: #8d968f; }
+.hero-band .caption code { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.12); color: #dfe6e1; }
+.hero-band .shot { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 40px 120px -30px rgba(19, 160, 98, 0.45); }
+.hero-band .cmd { background: #111614; }
+
+/* animated gradient border around the install command */
+.star-border { position: relative; display: inline-flex; border-radius: 12px; padding: 1.5px; overflow: hidden; max-width: 100%; }
+.star-border::before { content: ""; position: absolute; inset: -150%; background: conic-gradient(from 0deg, transparent 0 70%, #5fd49a 80%, #f3c79c 88%, transparent 96%); animation: spin 4.5s linear infinite; }
+.star-border .cmd { position: relative; border-radius: 10.5px; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (max-width: 640px) { .hero .actions .star-border { width: 100%; } .star-border .cmd { width: 100%; } }
+
+/* spotlight cards */
+.spot { position: relative; isolation: isolate; --mx: 50%; --my: 50%; }
+.spot::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(320px circle at var(--mx) var(--my), rgba(19, 112, 74, 0.11), transparent 60%); opacity: 0; transition: opacity 0.25s; z-index: -1; pointer-events: none; }
+.spot::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; background: radial-gradient(240px circle at var(--mx) var(--my), rgba(19, 112, 74, 0.7), transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.spot:hover::before, .spot:hover::after { opacity: 1; }
+.problems .spot { background: var(--sunk); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.problems .spot:hover { background: var(--surface); }
+
+/* tilt + glow on screenshots */
+.tilt { transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); transform-style: preserve-3d; will-change: transform; }
+.feature .tilt { position: relative; }
+.feature .tilt::before { content: ""; position: absolute; inset: 8% 6% -6%; background: radial-gradient(closest-side, rgba(19, 112, 74, 0.28), transparent); filter: blur(30px); z-index: -1; }
+.feature { isolation: isolate; }
+
+/* agent marquee */
+.marquee { margin-top: 14px; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee-track { display: flex; width: max-content; animation: marquee 28s linear infinite; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+.marquee .chips { margin: 0; flex-wrap: nowrap; padding-right: 10px; }
+.marquee .chip { white-space: nowrap; box-shadow: 0 1px 0 rgba(20, 22, 26, 0.03); }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* closer with its own dot field */
+.closer { position: relative; overflow: hidden; isolation: isolate; background: radial-gradient(120% 140% at 0% 0%, #12301f, #15171a 55%); }
+.closer .dotfield { z-index: -1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora span, .star-border::before, .marquee-track { animation: none; }
+  .marquee-track { width: auto; }
+  .marquee .chips + .chips { display: none; }
+  .marquee .chips { flex-wrap: wrap; }
+  .tilt { transition: none; }
+}
+
+/* dark glass header, so it sits naturally on the hero band */
+.site-header { background: rgba(12, 15, 13, 0.82); border-bottom-color: rgba(255, 255, 255, 0.08); color: #fff; }
+.site-header .nav { color: #b8c0ba; }
+.site-header .nav a:hover { color: #fff; }
+.site-header .nav .gh { color: #fff; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.16); }
+.site-header .nav .gh:hover { border-color: rgba(255, 255, 255, 0.4); }
+.aurora { opacity: 1; }

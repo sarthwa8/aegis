@@ -1,0 +1,20 @@
+{
+  "description": "Penny: automatic handoff notes when a session that changed files ends, and an optional per-session budget guard (off until you set a budget with /penny:budget).",
+  "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "PENNY_HOOK=1 bash \"${CLAUDE_PLUGIN_ROOT}/scripts/penny.sh\" cc handoff", "timeout": 60 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "PENNY_HOOK=1 bash \"${CLAUDE_PLUGIN_ROOT}/scripts/penny.sh\" cc guard", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

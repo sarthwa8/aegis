@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { localDay } from "../claudecode/transcript.js";
 import type { AgentEdit, AgentSessionInfo, LimitSnapshot, LimitWindow } from "./types.js";
+import { shellFileWrites } from "./shellWrites.js";
 
 export function codexHome(): string {
   return process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
@@ -128,7 +129,12 @@ export function parseCodexSession(text: string, file = ""): AgentSessionInfo {
       } else if (p.type === "function_call" && (name === "shell" || name === "exec_command") && typeof p.arguments === "string") {
         const args = safeJson(p.arguments);
         const cmd = Array.isArray(args?.command) ? (args.command as string[]).join(" ") : typeof args?.cmd === "string" ? args.cmd : undefined;
-        if (cmd) s.commands.push(cmd.replace(/^bash -lc /, ""));
+        if (cmd) {
+          const c = cmd.replace(/^bash -lc /, "");
+          s.commands.push(c);
+          const workdir = typeof args?.workdir === "string" ? args.workdir : s.cwd;
+          if (workdir) for (const w of shellFileWrites(c, workdir)) s.edits.push({ file: w.file, added: w.added, ts, prompt: s.lastPrompt });
+        }
       }
     }
   }

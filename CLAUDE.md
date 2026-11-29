@@ -7,6 +7,8 @@ Companion CLI for AI coding agents (usage, AI blame, shared notes, cross-agent h
 - `src/agents/` parses Claude Code transcripts and Codex rollout logs into one `AgentSessionInfo` shape; every companion command (`usage`, `blame`, `memorySync`, `crossHandoff`, `overview`) consumes only that shape. Add a new agent by adding a reader there.
 - Codex format: `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl`, `{timestamp,type,payload}`; `token_count` events carry cumulative usage and `rate_limits`. Claude Code doesn't store plan limits locally — don't claim it does.
 - Claude Code hooks must fail open and never exit 2.
+- Agents often write files via the shell (`cat > f <<'EOF'`, Python `s.replace`); `src/agents/shellWrites.ts` turns those into edits. Keep it conservative: a missed write is fine, a wrong attribution isn't.
+- `plugin/` is the Claude Code plugin (slash commands + hooks); it shells out to `plugin/scripts/penny.sh`, which uses an installed `penny` or `npx penny-code@0`. Hooks there set `PENNY_HOOK=1` and must always exit 0.
 - Website screenshots are recorded with vhs against synthetic fixtures only — never real user sessions.
 
 ## Layering rules (enforce these)

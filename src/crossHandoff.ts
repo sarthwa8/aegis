@@ -36,6 +36,17 @@ export function handoffFromSession(dir: string, s: AgentSessionInfo, reason: Han
   });
 }
 
+/** "today", "yesterday", "12 days ago" — how long ago `iso` was, by calendar day. */
+export function describeAge(iso: string, now: Date = new Date()): { days: number; text: string } {
+  const then = new Date(iso);
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.max(0, Math.round((midnight(now) - midnight(then)) / 86_400_000));
+  return { days, text: days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago` };
+}
+
+/** A session older than this gets a warning: it's probably not the work you meant. */
+export const STALE_DAYS = 3;
+
 export function runHandoff(opts: { from?: AgentId; note?: string }): number {
   const dir = process.cwd();
   const sessions = sessionsIn(loadSessions({ sinceMs: Date.now() - 14 * 86_400_000, agents: opts.from ? [opts.from] : undefined }), dir).filter(
@@ -47,8 +58,16 @@ export function runHandoff(opts: { from?: AgentId; note?: string }): number {
     return 1;
   }
   const file = handoffFromSession(dir, s, "manual", opts.note);
+  const age = describeAge(s.lastAt);
+  const when = new Date(s.lastAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   console.log(`Handoff written from your ${AGENT_LABEL[s.agent]} session "${s.firstPrompt.replace(/\s+/g, " ").slice(0, 60)}"`);
+  console.log(`  last active ${when} (${age.text})`);
   console.log(`  ${path.relative(dir, file)}`);
+  if (age.days > STALE_DAYS) {
+    console.log(
+      `\nNote: that session is ${age.text.replace(" ago", "")} old, the newest Penny found for this folder. If you meant more recent work, run penny handoff from the folder that session ran in.`,
+    );
+  }
   console.log("\nContinue it in any agent:  penny pickup --to claude  ·  --to codex  ·  --to gemini  ·  --print");
   return 0;
 }

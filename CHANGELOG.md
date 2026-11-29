@@ -12,6 +12,10 @@ All notable changes to Penny are documented here. The format follows
 - Website and docs redesigned: light, plain-English, every visual a real screenshot of the tool.
 
 ### Added
+- **Claude Code plugin** (`plugin/`, marketplace in `.claude-plugin/`): `/penny:overview`, `usage`, `blame`, `notes`, `handoff`, `pickup` and `budget` as slash commands, plus automatic handoffs, for people who use Claude Code in the desktop app or without a terminal.
+- **Blame and handoffs see files written through the shell.** Agents often create files with `cat > file <<'EOF'` or patch them with a Python `replace` script instead of their edit tools; those now count as edits.
+- `penny blame` with no file, or a file that doesn't exist, lists the files in the folder an AI edited.
+- `penny handoff` says how long ago the session was last active, and warns when it's more than three days old.
 - **`penny usage`**: usage per agent (Claude Code and Codex), the last five hours, the heaviest session, and Codex plan limits with time to reset.
 - **`penny blame <file>`**: which AI session wrote each line and the prompt behind it, read retroactively from session logs.
 - **`penny memory`**: one set of project notes synced into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot instructions; `check` for CI.

@@ -8,6 +8,7 @@ import path from "node:path";
 import { localDay, summarizeTranscript } from "../claudecode/transcript.js";
 import { costUSD } from "../cost/pricing.js";
 import { addedLines, type AgentEdit, type AgentSessionInfo } from "./types.js";
+import { shellFileWrites } from "./shellWrites.js";
 
 export function claudeDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
@@ -78,7 +79,12 @@ export function parseClaudeSession(text: string, file = ""): AgentSessionInfo {
       if (b?.type !== "tool_use") continue;
       const input = (b.input ?? {}) as Record<string, unknown>;
       const fp = typeof input.file_path === "string" ? input.file_path : undefined;
-      if (b.name === "Bash" && typeof input.command === "string") commands.push(input.command);
+      if (b.name === "Bash" && typeof input.command === "string") {
+        commands.push(input.command);
+        // Each record carries the shell's directory at that moment, so a `cd` from an earlier call is already applied.
+        const dir = typeof o.cwd === "string" && o.cwd ? o.cwd : s.cwd;
+        if (dir) for (const w of shellFileWrites(input.command, dir)) edits.push({ file: w.file, added: w.added, ts, prompt: lastPrompt });
+      }
       if (!fp) continue;
       if (b.name === "Write" && typeof input.content === "string") {
         edits.push({ file: fp, added: input.content.split("\n"), ts, prompt: lastPrompt });

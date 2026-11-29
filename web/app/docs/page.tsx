@@ -16,6 +16,7 @@ const SECTIONS: [string, string][] = [
   ["memory", "Shared notes"],
   ["handoffs", "Handoffs"],
   ["claude-code", "Claude Code extras"],
+  ["plugin", "Claude Code plugin"],
   ["agents", "Supported agents"],
   ["own-agent", "Penny's own agent"],
   ["commands", "Command reference"],
@@ -198,6 +199,39 @@ penny cc uninstall              # remove everything Penny added`}</code>
           <div className="callout">
             Every hook fails open. If anything goes wrong inside Penny, it lets Claude Code carry on rather than block your work.
           </div>
+        </section>
+
+        <section id="plugin">
+          <h2>Claude Code plugin (no terminal needed)</h2>
+          <p>
+            If you use Claude Code in the desktop app, or would rather not open a terminal, install Penny as a plugin. Type these in Claude Code:
+          </p>
+          <pre>
+            <code>{"/plugin marketplace add sarthwa8/penny\n/plugin install penny@penny"}</code>
+          </pre>
+          <p>Penny&apos;s features then become slash commands, and Claude explains the results in plain language:</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Command</th>
+                <th>What it does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>/penny:overview</code></td><td>Usage this week and what&apos;s going on in this project</td></tr>
+              <tr><td><code>/penny:usage</code></td><td>Usage per agent, the last five hours, Codex limits</td></tr>
+              <tr><td><code>/penny:blame [file]</code></td><td>Which AI session wrote a file&apos;s lines. With no file, lists files an AI edited</td></tr>
+              <tr><td><code>/penny:notes [add &quot;…&quot;]</code></td><td>One set of project notes for every agent</td></tr>
+              <tr><td><code>/penny:handoff</code></td><td>Write a handoff note from the latest session</td></tr>
+              <tr><td><code>/penny:pickup</code></td><td>Continue the latest handoff in this session</td></tr>
+              <tr><td><code>/penny:budget [usd|off]</code></td><td>Per-session spending cap</td></tr>
+            </tbody>
+          </table>
+          <p>
+            The plugin also writes a handoff automatically when a session that changed files ends. It uses your installed <code>penny</code>{" "}
+            command if there is one, otherwise <code>npx penny-code</code>, so it needs Node.js 20 or newer. If you also ran{" "}
+            <code>penny cc install</code>, run <code>penny cc uninstall</code> so the hooks don&apos;t run twice.
+          </p>
         </section>
 
         <section id="agents">

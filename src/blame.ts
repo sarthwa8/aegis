@@ -49,6 +49,55 @@ export function editsForFile(sessions: AgentSessionInfo[], absFile: string): Bla
   );
 }
 
+export interface EditedFile {
+  /** Path relative to the folder, as you'd type it. */
+  file: string;
+  agent: AgentId;
+  edits: number;
+  lastTs: string;
+}
+
+/** Pure: files under `dir` that agents edited, newest first. `exists` filters out deleted files. */
+export function aiEditedFiles(sessions: AgentSessionInfo[], dir: string, exists: (abs: string) => boolean): EditedFile[] {
+  const root = path.resolve(dir);
+  const byFile = new Map<string, EditedFile>();
+  for (const s of sessions) {
+    for (const e of s.edits) {
+      const abs = path.resolve(s.cwd || "/", e.file);
+      if (!abs.startsWith(root + path.sep) || !exists(abs)) continue;
+      const rel = path.relative(root, abs);
+      const f = byFile.get(rel) ?? { file: rel, agent: s.agent, edits: 0, lastTs: "" };
+      f.edits += 1;
+      if (e.ts > f.lastTs) {
+        f.lastTs = e.ts;
+        f.agent = s.agent;
+      }
+      byFile.set(rel, f);
+    }
+  }
+  return [...byFile.values()].sort((a, b) => b.lastTs.localeCompare(a.lastTs));
+}
+
+/** Print the files an AI edited here, so a missing or mistyped path still leads somewhere. */
+function listEditedFiles(days: number, json?: boolean): void {
+  const files = aiEditedFiles(loadSessions({ sinceMs: Date.now() - days * 86_400_000 }), process.cwd(), (p) => fs.existsSync(p));
+  if (json) {
+    console.log(JSON.stringify(files, null, 2));
+    return;
+  }
+  if (files.length === 0) {
+    console.log(`No files in this folder were edited by Claude Code or Codex in the last ${days} days.`);
+    return;
+  }
+  console.log(`\nFiles in this folder an AI edited (last ${days} days):`);
+  const width = Math.min(48, Math.max(...files.slice(0, 15).map((f) => f.file.length)));
+  for (const f of files.slice(0, 15)) {
+    console.log(`  ${f.file.padEnd(width)}  ${AGENT_LABEL[f.agent]} · ${f.edits} edit${f.edits === 1 ? "" : "s"} · ${day(f.lastTs)}`);
+  }
+  if (files.length > 15) console.log(`  …and ${files.length - 15} more`);
+  console.log(`\nTry: penny blame ${files[0].file}`);
+}
+
 export interface BlameSummary {
   file: string;
   lines: number;
@@ -90,12 +139,17 @@ const oneLine = (s: string, n: number) => {
 const day = (ts?: string) => (ts ? new Date(ts).toISOString().slice(0, 10) : "");
 
 export function runBlame(opts: { target: string; days: number; json?: boolean }): number {
+  if (!opts.target) {
+    listEditedFiles(opts.days, opts.json);
+    return 0;
+  }
   const { file, from, to } = parseTarget(opts.target);
   let text: string;
   try {
     text = fs.readFileSync(file, "utf8");
   } catch {
     console.error(`Can't read ${file}.`);
+    listEditedFiles(opts.days);
     return 1;
   }
   const abs = path.resolve(file);

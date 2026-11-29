@@ -112,13 +112,13 @@ async function main(): Promise<void> {
     });
 
   program
-    .command("blame <file>")
-    .description("which AI session wrote each line, and from what prompt (file or file:10-40)")
+    .command("blame [file]")
+    .description("which AI session wrote each line, and from what prompt (file or file:10-40); no file lists AI-edited files")
     .option("--days <n>", "how far back to look in agent history", parsePositiveInt, 90)
     .option("--json", "machine-readable output")
     .action(async (file, opts) => {
       const { runBlame } = await import("./blame.js");
-      process.exit(runBlame({ target: file, days: opts.days, json: opts.json }));
+      process.exit(runBlame({ target: file ?? "", days: opts.days, json: opts.json }));
     });
 
   program

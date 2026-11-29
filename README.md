@@ -64,6 +64,26 @@ Penny reads `~/.claude/projects` (or `CLAUDE_CONFIG_DIR`) and `~/.codex/sessions
 npm install -g penny-code     # Node 20+; installs the `penny` command
 ```
 
+### Inside Claude Code, without a terminal
+
+If you use Claude Code in the desktop app or don't want a terminal, install Penny as a Claude Code plugin. Its features become slash commands in the chat:
+
+```
+/plugin marketplace add sarthwa8/penny
+/plugin install penny@penny
+```
+
+| Command | What it does |
+|---|---|
+| `/penny:overview` | one-screen summary of usage and this project |
+| `/penny:usage` | usage per agent, last five hours, Codex limits |
+| `/penny:blame [file]` | which AI session wrote a file's lines; no file lists AI-edited files |
+| `/penny:notes [add "…"]` | one set of project notes for every agent |
+| `/penny:handoff` · `/penny:pickup` | write a handoff, or continue the latest one here |
+| `/penny:budget [usd\|off]` | per-session spending cap |
+
+The plugin also writes a handoff automatically when a session that changed files ends. It uses your installed `penny` if there is one, otherwise `npx penny-code` (Node 20+). If you also ran `penny cc install`, run `penny cc uninstall` so the hooks don't run twice.
+
 ## Penny's own agent (optional)
 
 Penny also includes a small coding agent on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk) for people who pay per token with an API key and want hard cost control: a live meter, a budget that warns at 80%, gives the agent one wrap-up turn at 100% and then halts with a handoff, plan-then-pay, a loop guard, `/undo`, and a hash-chained spend ledger.

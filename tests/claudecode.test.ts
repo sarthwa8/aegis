@@ -136,7 +136,7 @@ describe("installing into Claude Code settings", () => {
   it("uninstalls cleanly back to the user's settings", () => {
     const { settings } = installPenny(theirs, "penny");
     const { settings: after, removed } = uninstallPenny(settings);
-    expect(removed).toEqual(["status line", "budget guard hook"]);
+    expect(removed).toEqual(["status line", "handoff hook", "budget guard hook"]);
     expect(after).toEqual(theirs);
   });
 });

@@ -62,7 +62,7 @@ jobs:
           penny estimate "add a health check endpoint" > /dev/null
           penny spend
           penny estimate "x" -m not-a-model && exit 1 || echo "unpriced model rejected as expected"
-          penny --budget nope -p hi 2>&1 | grep -q "not a positive dollar amount" && echo "bad budget rejected as expected"
+          penny agent --budget nope -p hi 2>&1 | grep -q "not a positive dollar amount" && echo "bad budget rejected as expected"
 
   cloud:
     name: Cloud (control plane)

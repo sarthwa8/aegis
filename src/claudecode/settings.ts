@@ -4,6 +4,7 @@
 
 export const MARK_STATUSLINE = "cc statusline";
 export const MARK_GUARD = "cc guard";
+export const MARK_HANDOFF = "cc handoff";
 
 type Settings = Record<string, unknown>;
 interface HookEntry {
@@ -45,7 +46,12 @@ export function installPenny(existing: Settings, pennyCommand: string, opts: { f
     .map((m) => ({ ...m, hooks: (m.hooks ?? []).filter((h) => !h.command?.includes(MARK_GUARD)) }))
     .filter((m) => m.hooks.length > 0);
   cleaned.push({ matcher: "*", hooks: [{ type: "command", command: `${pennyCommand} ${MARK_GUARD}`, timeout: 10 }] });
-  settings.hooks = { ...hooks, PreToolUse: cleaned };
+  // SessionEnd: write a handoff when a session that changed files closes.
+  const end = (Array.isArray(hooks.SessionEnd) ? hooks.SessionEnd : [])
+    .map((m) => ({ ...m, hooks: (m.hooks ?? []).filter((h) => !h.command?.includes(MARK_HANDOFF)) }))
+    .filter((m) => m.hooks.length > 0);
+  end.push({ hooks: [{ type: "command", command: `${pennyCommand} ${MARK_HANDOFF}`, timeout: 15 }] });
+  settings.hooks = { ...hooks, PreToolUse: cleaned, SessionEnd: end };
 
   return { settings, statusLine, guard };
 }
@@ -59,6 +65,14 @@ export function uninstallPenny(existing: Settings): { settings: Settings; remove
     removed.push("status line");
   }
   const hooks = settings.hooks as Record<string, HookMatcher[]> | undefined;
+  if (hooks && Array.isArray(hooks.SessionEnd)) {
+    const kept = hooks.SessionEnd
+      .map((m) => ({ ...m, hooks: (m.hooks ?? []).filter((h) => !h.command?.includes(MARK_HANDOFF)) }))
+      .filter((m) => m.hooks.length > 0);
+    if (kept.length < hooks.SessionEnd.length || kept.reduce((n, m) => n + m.hooks.length, 0) < hooks.SessionEnd.reduce((n, m) => n + (m.hooks?.length ?? 0), 0)) removed.push("handoff hook");
+    if (kept.length) hooks.SessionEnd = kept;
+    else delete hooks.SessionEnd;
+  }
   if (hooks && Array.isArray(hooks.PreToolUse)) {
     const before = hooks.PreToolUse.reduce((n, m) => n + (m.hooks?.length ?? 0), 0);
     const kept = hooks.PreToolUse

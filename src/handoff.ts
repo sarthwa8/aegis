@@ -27,6 +27,10 @@ export interface HandoffInput {
   /** Optional extra notes from the user (/handoff <note>). */
   note?: string;
   git?: { branch?: string; diffStat?: string };
+  /** Which agent ran the session (cross-agent handoffs). */
+  agent?: string;
+  /** Replaces the dollar figure when the agent's cost isn't known (e.g. "1.2M tokens"). */
+  spentText?: string;
 }
 
 const OPEN = "<!-- penny:handoff status=open -->";
@@ -39,7 +43,7 @@ export function handoffDir(cwd: string): string {
 
 const REASON: Record<HandoffReason, string> = {
   budget: "the budget ran out",
-  manual: "handed off with /handoff",
+  manual: "it was handed off on request",
   exit: "the session was closed",
 };
 
@@ -49,8 +53,9 @@ export function buildHandoff(h: HandoffInput): string {
   const budget = h.budgetUsd ? ` of a ${formatUSD(h.budgetUsd)} budget` : "";
   lines.push(
     `- **Stopped because** ${REASON[h.reason]} · ${h.endedAt.toISOString().replace("T", " ").slice(0, 16)} UTC`,
-    `- **Spent** ${formatUSD(h.costUsd)}${budget} over ${h.turns} turn${h.turns === 1 ? "" : "s"} on ${h.model}`,
+    `- **Spent** ${h.spentText ?? formatUSD(h.costUsd)}${budget} over ${h.turns} turn${h.turns === 1 ? "" : "s"} on ${h.model}`,
   );
+  if (h.agent) lines.push(`- **Agent** ${h.agent}`);
   if (h.sessionId) lines.push(`- **Session** \`${h.sessionId}\``);
   if (h.git?.branch) lines.push(`- **Branch** \`${h.git.branch}\``);
 

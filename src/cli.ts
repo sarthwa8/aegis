@@ -6,22 +6,22 @@ import { parsePositiveInt, parseUsd } from "./args.js";
 import type { PennyConfig } from "./config/settings.js";
 
 const EXAMPLES = `
-Examples:
-  $ penny --budget 1                     interactive session with a $1 cap
-  $ penny --plan --budget 2              see the plan and its price before any file changes
-  $ penny -p "explain src/" --budget 0.25   one-shot, read-only, exits 3 if the cap is hit
-  $ penny estimate "add rate limiting"   worst-case and typical cost, no API call
-  $ penny spend --by day --days 7        what you spent this week
-  $ penny demo                           see it work — no API key, no cost
-  $ penny cc install --budget 2          use Claude Code? add a cost status line and budget cap
-  $ penny cc spend                       what your Claude Code sessions cost at API prices
+Works with the coding agents you already use (Claude Code and Codex today).
 
-Docs: https://github.com/sarthwa8/penny`;
+Examples:
+  $ penny                                  an overview: usage, open handoffs, memory
+  $ penny usage                            what each agent used, and plan limits where recorded
+  $ penny blame src/auth.ts                which AI session wrote which lines, from what prompt
+  $ penny memory add "use pnpm, never npm" one note, synced to CLAUDE.md, AGENTS.md and more
+  $ penny handoff && penny pickup --to codex   continue a Claude Code task in Codex
+  $ penny cc install --budget 2            cost status line, budget cap and auto-handoffs in Claude Code
+
+Docs: https://sarthwa8.github.io/penny/docs/`;
 
 // Commands Claude Code runs as hooks. They must never exit 2: for a PreToolUse
 // hook that means "block this tool call", so a typo in ~/.penny/config.json
 // would otherwise stop every Claude Code session cold.
-const HOOK_MODE = process.argv[2] === "cc" && (process.argv[3] === "guard" || process.argv[3] === "statusline");
+const HOOK_MODE = process.argv[2] === "cc" && (process.argv[3] === "guard" || process.argv[3] === "statusline" || process.argv[3] === "handoff");
 
 async function main(): Promise<void> {
   loadPricingOverrides();
@@ -47,7 +47,14 @@ async function main(): Promise<void> {
     .version(PENNY_VERSION, "-v, --version")
     .addHelpText("after", EXAMPLES);
 
+  program.action(async () => {
+    const { runOverview } = await import("./overview.js");
+    process.exit(runOverview());
+  });
+
   program
+    .command("agent")
+    .description("Penny's own coding agent, with budgets, plan-then-pay and handoffs built in")
     .option("-p, --print <prompt>", "run one prompt non-interactively and exit")
     .option("-m, --model <model>", "model to use", config.defaultModel)
     .option("--budget <usd>", "session budget in USD: warn at 80%, wrap up at 100%", parseUsd)
@@ -93,6 +100,56 @@ async function main(): Promise<void> {
       });
     });
 
+  // --- Companion: works with the agents you already use ---
+  program
+    .command("usage")
+    .description("what each of your coding agents used, and how close you are to plan limits")
+    .option("--days <n>", "look back N days", parsePositiveInt, 7)
+    .option("--json", "machine-readable output")
+    .action(async (opts) => {
+      const { runUsage } = await import("./usage.js");
+      process.exit(runUsage({ days: opts.days, json: opts.json }));
+    });
+
+  program
+    .command("blame <file>")
+    .description("which AI session wrote each line, and from what prompt (file or file:10-40)")
+    .option("--days <n>", "how far back to look in agent history", parsePositiveInt, 90)
+    .option("--json", "machine-readable output")
+    .action(async (file, opts) => {
+      const { runBlame } = await import("./blame.js");
+      process.exit(runBlame({ target: file, days: opts.days, json: opts.json }));
+    });
+
+  program
+    .command("memory [action] [args...]")
+    .description("one set of project notes for every agent: add, remove, sync, check")
+    .option("--all", "also write GEMINI.md, Cursor rules and Copilot instructions")
+    .action(async (action, args, opts) => {
+      const { runMemory } = await import("./memorySync.js");
+      process.exit(runMemory({ action, args: args ?? [], all: opts.all }));
+    });
+
+  program
+    .command("handoff")
+    .description("write a handoff note from your latest Claude Code or Codex session here")
+    .addOption(new Option("--from <agent>", "which agent's session").choices(["claude-code", "codex"]))
+    .option("--note <text>", "add your own note on top")
+    .action(async (opts) => {
+      const { runHandoff } = await import("./crossHandoff.js");
+      process.exit(runHandoff({ from: opts.from, note: opts.note }));
+    });
+
+  program
+    .command("pickup")
+    .description("continue the latest handoff in any agent")
+    .addOption(new Option("--to <agent>", "agent to start").choices(["claude", "codex", "gemini"]))
+    .option("--print", "print the prompt instead of launching an agent")
+    .action(async (opts) => {
+      const { runPickup } = await import("./crossHandoff.js");
+      process.exit(runPickup({ to: opts.to, print: opts.print }));
+    });
+
   program
     .command("demo")
     .description("watch a scripted session on the real budget engine — no API key, no cost")
@@ -105,6 +162,7 @@ async function main(): Promise<void> {
   program
     .command("estimate <prompt>")
     .description("worst-case and typical cost of a task, without calling the API")
+    .option("-m, --model <model>", "model to price", config.defaultModel)
     .option("--max-turns <n>", "agent turns to assume", parsePositiveInt, 15)
     .option("--json", "machine-readable output")
     .action(async (prompt, opts, cmd) => {
@@ -217,6 +275,10 @@ async function main(): Promise<void> {
   cc.command("statusline", { hidden: true }).action(async () => {
     const { runCcStatusline } = await import("./claudecode/commands.js");
     process.exit(await runCcStatusline());
+  });
+  cc.command("handoff", { hidden: true }).action(async () => {
+    const { runCcHandoff } = await import("./claudecode/commands.js");
+    process.exit(await runCcHandoff());
   });
   cc.command("guard", { hidden: true }).action(async () => {
     const { runCcGuard } = await import("./claudecode/commands.js");

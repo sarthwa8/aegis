@@ -138,6 +138,23 @@ export async function runCcGuard(): Promise<number> {
   return 0;
 }
 
+/** SessionEnd hook: leave a handoff when a session that changed files closes. */
+export async function runCcHandoff(): Promise<number> {
+  try {
+    const input = JSON.parse((await readStdin()) || "{}") as { transcript_path?: string; cwd?: string; reason?: string };
+    if (!input.transcript_path || input.reason === "clear") return 0;
+    const { parseClaudeSession } = await import("../agents/claude.js");
+    const { handoffFromSession } = await import("../crossHandoff.js");
+    const s = parseClaudeSession(fs.readFileSync(input.transcript_path, "utf8"), input.transcript_path);
+    const dir = input.cwd || s.cwd;
+    if (!dir || s.edits.length === 0) return 0;
+    handoffFromSession(dir, s, "exit");
+  } catch {
+    // fail open
+  }
+  return 0;
+}
+
 function loadGuardState(): z.infer<typeof GuardStateSchema> {
   try {
     const s = readValidated(GUARD_STATE, GuardStateSchema) ?? { warned: {} };
@@ -215,6 +232,7 @@ export function runCcInstall(opts: { budget?: number; force?: boolean; project?:
       ? "  · status line: you already have one, so it was left alone (--force replaces it)"
       : "  · status line: session cost, context size and budget in Claude Code's footer",
   );
+  console.log("  · handoffs: when a session that changed files ends, a note lands in .penny/handoffs/ (penny pickup continues it in any agent)");
   console.log(
     budget
       ? `  · budget guard: ${formatUSD(budget)} per session; tools are denied with a wrap-up instruction at the cap`

@@ -124,4 +124,4 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Go
 
 ## License
 
-[MIT](LICENSE) © Sarthak Sukhral. Penny is an independent project. It is not affiliated with or endorsed by Anthropic or OpenAI.
+[MIT](LICENSE) © Sarthak Sukhral.

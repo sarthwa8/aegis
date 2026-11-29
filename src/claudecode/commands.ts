@@ -253,12 +253,20 @@ export function runCcUninstall(opts: { project?: boolean }): number {
     return 1;
   }
   const { settings, removed } = uninstallPenny(existing);
+  // The saved budget would otherwise linger and be enforced again by the
+  // Claude Code plugin's guard, or by a later install, with no visible sign.
+  const cfg = loadRawConfig();
+  const hadBudget = !opts.project && cfg?.claudeCodeBudgetUsd !== undefined;
+  if (hadBudget && cfg) {
+    const { claudeCodeBudgetUsd: _drop, ...rest } = cfg;
+    saveConfig(rest);
+  }
   if (removed.length === 0) {
-    console.log("Penny isn't installed in Claude Code; nothing to remove.");
+    console.log(hadBudget ? "Removed the saved Claude Code budget. Nothing else was installed." : "Penny isn't installed in Claude Code; nothing to remove.");
     return 0;
   }
   writeAtomic(file, JSON.stringify(settings, null, 2) + "\n");
-  console.log(`Removed the ${removed.join(" and ")} from ${file}. Restart Claude Code.`);
+  console.log(`Removed the ${removed.join(" and ")}${hadBudget ? " and the saved budget" : ""} from Claude Code. Restart Claude Code.`);
   return 0;
 }
 

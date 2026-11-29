@@ -30,7 +30,7 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="page">
-        <p>Penny is free and open source (MIT). It isn&apos;t affiliated with Anthropic or OpenAI.</p>
+        <p>Penny is free and open source (MIT).</p>
         <nav aria-label="Footer">
           <Link href="/docs">Docs</Link>
           <Link href="/explorer">Spend Explorer</Link>

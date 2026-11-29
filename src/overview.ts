@@ -11,6 +11,7 @@ import { syncMemory } from "./memorySync.js";
 import { formatUSD } from "./cost/pricing.js";
 import { claudeDir } from "./agents/claude.js";
 import { pennyInstalled } from "./claudecode/settings.js";
+import { ccBudget } from "./claudecode/commands.js";
 import { PENNY_VERSION } from "./version.js";
 
 export function runOverview(): number {
@@ -51,6 +52,11 @@ export function runOverview(): number {
     cc = pennyInstalled(JSON.parse(fs.readFileSync(path.join(claudeDir(), "settings.json"), "utf8")));
   } catch {
     // no settings yet
+  }
+  const budget = ccBudget();
+  if (budget) {
+    console.log("");
+    console.log(`${bold("Claude Code budget")}  ${formatUSD(budget)} per session · tools are stopped at the cap · penny cc budget off`);
   }
   console.log("");
   console.log(bold("Next steps"));

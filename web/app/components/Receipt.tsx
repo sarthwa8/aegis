@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 // The itemized bill of the scripted demo session — the same token counts the
-// `aegis demo` engine prices, at Claude Opus 5.5 rates. Prints once on load.
+// `penny demo` engine prices, at Claude Opus 5.5 rates. Prints once on load.
 type Line =
   | { kind: "item"; tool: string; what: string; amt: string }
   | { kind: "marker"; tone: "warn" | "wrap"; text: string };
@@ -33,9 +33,9 @@ export function Receipt() {
 
   return (
     <div className="receipt-wrap" ref={ref}>
-      <div className="receipt" role="img" aria-label="An itemized receipt of an Aegis session: seven tool calls priced individually, a warning at 88 percent of a 25-cent budget, a wrap-up at 100 percent, a total of $0.2871, and a halt with a handoff note.">
+      <div className="receipt" role="img" aria-label="An itemized receipt of an Penny session: seven tool calls priced individually, a warning at 88 percent of a 25-cent budget, a wrap-up at 100 percent, a total of $0.2871, and a halt with a handoff note.">
         <div aria-hidden="true">
-          <h2 className="line">Aegis</h2>
+          <h2 className="line">Penny</h2>
           <p className="sub line">acme-api · claude-opus-5-5 · budget $0.25</p>
           <hr className="rule line" />
           {LINES.map((l, i) =>

@@ -1,4 +1,4 @@
-// Our own session index (~/.aegis/sessions.json). We don't parse the SDK's
+// Our own session index (~/.penny/sessions.json). We don't parse the SDK's
 // internal JSONL store — an index we own is robust to SDK changes and is all
 // the REPL needs for a --resume picker and crash recovery.
 //

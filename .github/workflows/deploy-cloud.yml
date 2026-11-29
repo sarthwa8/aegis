@@ -61,7 +61,7 @@ jobs:
           npm ci
           npm run build
           cat > dist/config.js <<EOF
-          window.AEGIS_CONFIG = { apiUrl: "$API_URL", region: "$AWS_REGION", clientId: "$WEB_CLIENT" };
+          window.PENNY_CONFIG = { apiUrl: "$API_URL", region: "$AWS_REGION", clientId: "$WEB_CLIENT" };
           EOF
           aws s3 sync dist "s3://$BUCKET" --delete
 

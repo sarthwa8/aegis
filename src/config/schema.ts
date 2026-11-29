@@ -1,6 +1,6 @@
-// Schema versions + zod validators for everything persisted under ~/.aegis/.
+// Schema versions + zod validators for everything persisted under ~/.penny/.
 //
-// Why this exists: Aegis is a budget tool, so silently misreading a config
+// Why this exists: Penny is a budget tool, so silently misreading a config
 // (e.g. a typo'd defaultBudgetUsd dropped to undefined → an unbudgeted run) is
 // the one class of failure it cannot ship. Every on-disk shape is validated;
 // every file carries a schemaVersion so a future release can migrate rather
@@ -27,7 +27,7 @@ export const ConfigSchema = z.object({
   /** Per-session cap the Claude Code guard hook enforces. */
   claudeCodeBudgetUsd: z.number().positive().optional(),
 });
-export type AegisConfig = z.infer<typeof ConfigSchema>;
+export type PennyConfig = z.infer<typeof ConfigSchema>;
 
 export const PricingOverridesSchema = z.record(z.string(), RateSchema);
 export type PricingOverrides = z.infer<typeof PricingOverridesSchema>;
@@ -61,7 +61,7 @@ export const SessionRecordSchema = z.object({
   lastActive: z.string(),
   /** Set when a session was killed mid-turn; lets the next launch offer recovery. */
   interrupted: z.boolean().optional(),
-  /** Git branch the session ran on, for `aegis spend --by branch`. */
+  /** Git branch the session ran on, for `penny spend --by branch`. */
   branch: z.string().optional(),
 });
 export type SessionRecord = z.infer<typeof SessionRecordSchema>;

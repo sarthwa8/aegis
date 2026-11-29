@@ -1,6 +1,6 @@
-# Aegis — project notes for agents
+# Penny — project notes for agents
 
-Budget-governed coding agent CLI on the Claude Agent SDK (TypeScript + Ink). Published to npm as `aegis-code`; the binary is `aegis`.
+Budget-governed coding agent CLI on the Claude Agent SDK (TypeScript + Ink). Published to npm as `penny-code`; the binary is `penny`.
 
 ## Layering rules (enforce these)
 
@@ -14,7 +14,7 @@ Budget-governed coding agent CLI on the Claude Agent SDK (TypeScript + Ink). Pub
 ## Commands
 
 - `npm run dev` (tsx), `npm test` (vitest), `npm run typecheck`, `npm run build` (tsup), `npm run demo`.
-- Live sessions need `ANTHROPIC_API_KEY`; without it the REPL prints onboarding and exits 1. `aegis demo` needs no key.
+- Live sessions need `ANTHROPIC_API_KEY`; without it the REPL prints onboarding and exits 1. `penny demo` needs no key.
 
 ## Verified SDK facts (0.3.332, don't re-derive)
 

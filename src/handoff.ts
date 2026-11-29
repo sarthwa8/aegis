@@ -4,7 +4,7 @@
 // one-page note costs a fraction of `--resume`, which re-reads the whole
 // transcript on every turn.
 //
-// Notes live in <project>/.aegis/handoffs/*.md. The first line carries the
+// Notes live in <project>/.penny/handoffs/*.md. The first line carries the
 // note's status so /pickup can find the newest open one.
 
 import fs from "node:fs";
@@ -29,12 +29,12 @@ export interface HandoffInput {
   git?: { branch?: string; diffStat?: string };
 }
 
-const OPEN = "<!-- aegis:handoff status=open -->";
-const DONE = "<!-- aegis:handoff status=picked-up -->";
+const OPEN = "<!-- penny:handoff status=open -->";
+const DONE = "<!-- penny:handoff status=picked-up -->";
 const MAX_LIST = 15;
 
 export function handoffDir(cwd: string): string {
-  return path.join(cwd, ".aegis", "handoffs");
+  return path.join(cwd, ".penny", "handoffs");
 }
 
 const REASON: Record<HandoffReason, string> = {
@@ -67,10 +67,10 @@ export function buildHandoff(h: HandoffInput): string {
     "",
     "## Pick it up",
     "",
-    "- **Cheapest:** run `aegis`, then `/pickup` (or `aegis --pickup`). A fresh session starts from this note.",
+    "- **Cheapest:** run `penny`, then `/pickup` (or `penny --pickup`). A fresh session starts from this note.",
   );
   if (h.sessionId) {
-    lines.push(`- **Full context:** \`aegis --resume ${h.sessionId}\`. Every turn re-reads the whole earlier transcript, so it costs more.`);
+    lines.push(`- **Full context:** \`penny --resume ${h.sessionId}\`. Every turn re-reads the whole earlier transcript, so it costs more.`);
   }
   return lines.join("\n") + "\n";
 }

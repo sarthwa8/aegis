@@ -1,6 +1,6 @@
 // Read a Claude Code session transcript (~/.claude/projects/<project>/<session>.jsonl)
-// and price it with Aegis's table. Pure: text in, summary out — shared by the
-// status line, the budget guard, `aegis cc spend`, and the web Spend Explorer.
+// and price it with Penny's table. Pure: text in, summary out — shared by the
+// status line, the budget guard, `penny cc spend`, and the web Spend Explorer.
 //
 // Claude Code writes one line per event. Assistant lines carry the API
 // message's `usage`; a response with several content blocks is written as

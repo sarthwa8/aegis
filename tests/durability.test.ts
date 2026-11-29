@@ -21,7 +21,7 @@ import {
 
 let dir: string;
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "aegis-test-"));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "penny-test-"));
 });
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });

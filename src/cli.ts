@@ -1,39 +1,39 @@
 import { Command, Option } from "commander";
-import { AEGIS_VERSION, AEGIS_TAGLINE } from "./version.js";
+import { PENNY_VERSION, PENNY_TAGLINE } from "./version.js";
 import { loadConfig, loadPricingOverrides } from "./config/settings.js";
 import { ConfigError } from "./config/schema.js";
 import { parsePositiveInt, parseUsd } from "./args.js";
-import type { AegisConfig } from "./config/settings.js";
+import type { PennyConfig } from "./config/settings.js";
 
 const EXAMPLES = `
 Examples:
-  $ aegis --budget 1                     interactive session with a $1 cap
-  $ aegis --plan --budget 2              see the plan and its price before any file changes
-  $ aegis -p "explain src/" --budget 0.25   one-shot, read-only, exits 3 if the cap is hit
-  $ aegis estimate "add rate limiting"   worst-case and typical cost, no API call
-  $ aegis spend --by day --days 7        what you spent this week
-  $ aegis demo                           see it work — no API key, no cost
-  $ aegis cc install --budget 2          use Claude Code? add a cost status line and budget cap
-  $ aegis cc spend                       what your Claude Code sessions cost at API prices
+  $ penny --budget 1                     interactive session with a $1 cap
+  $ penny --plan --budget 2              see the plan and its price before any file changes
+  $ penny -p "explain src/" --budget 0.25   one-shot, read-only, exits 3 if the cap is hit
+  $ penny estimate "add rate limiting"   worst-case and typical cost, no API call
+  $ penny spend --by day --days 7        what you spent this week
+  $ penny demo                           see it work — no API key, no cost
+  $ penny cc install --budget 2          use Claude Code? add a cost status line and budget cap
+  $ penny cc spend                       what your Claude Code sessions cost at API prices
 
-Docs: https://github.com/sarthwa8/aegis`;
+Docs: https://github.com/sarthwa8/penny`;
 
 // Commands Claude Code runs as hooks. They must never exit 2: for a PreToolUse
-// hook that means "block this tool call", so a typo in ~/.aegis/config.json
+// hook that means "block this tool call", so a typo in ~/.penny/config.json
 // would otherwise stop every Claude Code session cold.
 const HOOK_MODE = process.argv[2] === "cc" && (process.argv[3] === "guard" || process.argv[3] === "statusline");
 
 async function main(): Promise<void> {
   loadPricingOverrides();
   // Fail loud on a broken config rather than silently running unbudgeted.
-  let config: AegisConfig;
+  let config: PennyConfig;
   try {
     config = loadConfig();
   } catch (err) {
     if (HOOK_MODE) {
       config = {};
     } else if (err instanceof ConfigError) {
-      console.error(`\nConfiguration error: ${err.message}\nFix or delete the file, or run \`aegis doctor\`.\n`);
+      console.error(`\nConfiguration error: ${err.message}\nFix or delete the file, or run \`penny doctor\`.\n`);
       process.exit(2);
     } else {
       throw err;
@@ -42,9 +42,9 @@ async function main(): Promise<void> {
   const program = new Command();
 
   program
-    .name("aegis")
-    .description(AEGIS_TAGLINE)
-    .version(AEGIS_VERSION, "-v, --version")
+    .name("penny")
+    .description(PENNY_TAGLINE)
+    .version(PENNY_VERSION, "-v, --version")
     .addHelpText("after", EXAMPLES);
 
   program
@@ -148,7 +148,7 @@ async function main(): Promise<void> {
 
   program
     .command("models")
-    .description("models Aegis can price, with their per-token rates")
+    .description("models Penny can price, with their per-token rates")
     .option("--json", "machine-readable output")
     .action(async (_opts, cmd) => {
       const { runModels } = await import("./reports.js");
@@ -175,10 +175,10 @@ async function main(): Promise<void> {
       process.exit(runConfigUnset(key));
     });
 
-  // --- Aegis for Claude Code ---
+  // --- Penny for Claude Code ---
   const cc = program
     .command("cc")
-    .description("Aegis for Claude Code: cost status line, per-session budget guard, spend report");
+    .description("Penny for Claude Code: cost status line, per-session budget guard, spend report");
   cc.action(async () => {
     const { runCcStatus } = await import("./claudecode/commands.js");
     process.exit(runCcStatus());
@@ -194,7 +194,7 @@ async function main(): Promise<void> {
       process.exit(runCcInstall({ ...opts, budget: cmd.optsWithGlobals().budget }));
     });
   cc.command("uninstall")
-    .description("remove Aegis from Claude Code's settings")
+    .description("remove Penny from Claude Code's settings")
     .option("--project", "edit .claude/settings.local.json in this project instead")
     .action(async (opts) => {
       const { runCcUninstall } = await import("./claudecode/commands.js");

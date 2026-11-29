@@ -1,4 +1,4 @@
-// `aegis login | logout | sync | policy` — the CLI half of the Team tier.
+// `penny login | logout | sync | policy` — the CLI half of the Team tier.
 // Sync pushes the local hash-chained ledger to the org control plane; the
 // server verifies the chain before recording, so team spend is trustworthy.
 
@@ -20,20 +20,20 @@ export interface LoginOpts {
 }
 
 export async function runLogin(opts: LoginOpts): Promise<number> {
-  const url = opts.url ?? process.env.AEGIS_CLOUD_URL;
-  const region = opts.region ?? process.env.AEGIS_COGNITO_REGION;
-  const clientId = opts.clientId ?? process.env.AEGIS_COGNITO_CLIENT_ID;
-  const orgId = opts.org ?? process.env.AEGIS_ORG;
+  const url = opts.url ?? process.env.PENNY_CLOUD_URL;
+  const region = opts.region ?? process.env.PENNY_COGNITO_REGION;
+  const clientId = opts.clientId ?? process.env.PENNY_COGNITO_CLIENT_ID;
+  const orgId = opts.org ?? process.env.PENNY_ORG;
   if (!url || !region || !clientId || !orgId) {
     console.error(
       "Missing connection details. Provide --url --region --client-id --org\n" +
-        "(or AEGIS_CLOUD_URL / AEGIS_COGNITO_REGION / AEGIS_COGNITO_CLIENT_ID / AEGIS_ORG).\n" +
+        "(or PENNY_CLOUD_URL / PENNY_COGNITO_REGION / PENNY_COGNITO_CLIENT_ID / PENNY_ORG).\n" +
         "These come from your team's `terraform output`.",
     );
     return 1;
   }
-  const email = opts.email ?? process.env.AEGIS_EMAIL ?? (await prompt("Email: "));
-  const password = opts.password ?? process.env.AEGIS_CLOUD_PASSWORD ?? (await prompt("Password: ", true));
+  const email = opts.email ?? process.env.PENNY_EMAIL ?? (await prompt("Email: "));
+  const password = opts.password ?? process.env.PENNY_CLOUD_PASSWORD ?? (await prompt("Password: ", true));
 
   try {
     const auth = await passwordLogin(region, clientId, email, password);
@@ -51,7 +51,7 @@ export async function runLogin(opts: LoginOpts): Promise<number> {
       lastSyncedHash: existing?.lastSyncedHash,
     };
     saveCloudConfig(cfg);
-    console.log(`Logged in as ${email} (org ${orgId}). Run \`aegis sync\` to push spend.`);
+    console.log(`Logged in as ${email} (org ${orgId}). Run \`penny sync\` to push spend.`);
     return 0;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
@@ -68,14 +68,14 @@ export function runLogout(): number {
 export async function runSync(): Promise<number> {
   const cfg = loadCloudConfig();
   if (!cfg) {
-    console.error("Not logged in to a team. Run `aegis login` first.");
+    console.error("Not logged in to a team. Run `penny login` first.");
     return 1;
   }
 
   // Never sync a locally-tampered ledger.
   const chain = verifyLedger(LEDGER_FILE);
   if (!chain.valid) {
-    console.error(`Local ledger chain is broken at record ${chain.brokenAt}. Refusing to sync. Run \`aegis doctor\`.`);
+    console.error(`Local ledger chain is broken at record ${chain.brokenAt}. Refusing to sync. Run \`penny doctor\`.`);
     return 1;
   }
 
@@ -122,7 +122,7 @@ export async function runSync(): Promise<number> {
 export async function runPolicy(): Promise<number> {
   const cfg = loadCloudConfig();
   if (!cfg) {
-    console.error("Not logged in to a team. Run `aegis login` first.");
+    console.error("Not logged in to a team. Run `penny login` first.");
     return 1;
   }
   try {

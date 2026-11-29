@@ -1,5 +1,5 @@
 {
-  "name": "aegis-code",
+  "name": "penny-code",
   "version": "0.1.0",
   "description": "A coding agent for your terminal with a budget it actually respects. Live spend meter, graceful budget caps, honest pre-run estimates. Powered by Claude.",
   "type": "module",
@@ -20,16 +20,16 @@
     "llm-cost",
     "finops"
   ],
-  "homepage": "https://sarthwa8.github.io/aegis/",
+  "homepage": "https://sarthwa8.github.io/penny/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sarthwa8/aegis.git"
+    "url": "git+https://github.com/sarthwa8/penny.git"
   },
   "bugs": {
-    "url": "https://github.com/sarthwa8/aegis/issues"
+    "url": "https://github.com/sarthwa8/penny/issues"
   },
   "bin": {
-    "aegis": "dist/cli.js"
+    "penny": "dist/cli.js"
   },
   "files": [
     "dist",

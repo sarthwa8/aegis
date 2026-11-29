@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mergeSummaries, summarizeTranscript } from "../src/claudecode/transcript.js";
 import { guardDecision, hookOutput, renderStatusLine } from "../src/claudecode/guard.js";
-import { aegisInstalled, installAegis, uninstallAegis } from "../src/claudecode/settings.js";
+import { pennyInstalled, installPenny, uninstallPenny } from "../src/claudecode/settings.js";
 import { buildCcSpend } from "../src/claudecode/commands.js";
 
 // Shapes match Claude Code's transcript lines (keys verified against a real file).
@@ -37,7 +37,7 @@ const TRANSCRIPT = [
 describe("Claude Code transcript pricing", () => {
   const s = summarizeTranscript(TRANSCRIPT);
 
-  it("prices each API response once at Aegis's rates", () => {
+  it("prices each API response once at Penny's rates", () => {
     // opus-5-5: $4 in, $20 out, $0.20 cache read, $5 cache write per MTok
     const a = (1_000 * 4 + 200 * 20 + 10_000 * 0.2 + 2_000 * 5) / 1e6;
     const b = (500 * 4 + 100 * 20 + 13_000 * 0.2) / 1e6;
@@ -98,7 +98,7 @@ describe("Claude Code budget guard", () => {
 
   it("renders a status line with the budget state", () => {
     const text = renderStatusLine({ costUsd: 2.5, contextTokens: 84_000, unpricedModels: [] }, 2, { color: false });
-    expect(text).toBe("◆ aegis · $2.50 session · ctx 84k · ▓▓▓▓▓▓▓▓ 125% of $2.00 · tools blocked");
+    expect(text).toBe("◆ penny · $2.50 session · ctx 84k · ▓▓▓▓▓▓▓▓ 125% of $2.00 · tools blocked");
   });
 });
 
@@ -109,33 +109,33 @@ describe("installing into Claude Code settings", () => {
   };
 
   it("adds the status line and guard while keeping the user's own hooks", () => {
-    const { settings, statusLine, guard } = installAegis(theirs, "aegis");
+    const { settings, statusLine, guard } = installPenny(theirs, "penny");
     expect(statusLine).toBe("installed");
     expect(guard).toBe("installed");
     expect(settings.model).toBe("opus");
     const pre = (settings.hooks as Record<string, { hooks: { command: string }[] }[]>).PreToolUse;
-    expect(pre.flatMap((m) => m.hooks.map((h) => h.command))).toEqual(["./lint-guard.sh", "aegis cc guard"]);
+    expect(pre.flatMap((m) => m.hooks.map((h) => h.command))).toEqual(["./lint-guard.sh", "penny cc guard"]);
     expect((settings.hooks as Record<string, unknown>).Stop).toEqual(theirs.hooks.Stop);
-    expect(aegisInstalled(settings)).toEqual({ statusLine: true, guard: true });
+    expect(pennyInstalled(settings)).toEqual({ statusLine: true, guard: true });
   });
 
   it("is idempotent", () => {
-    const once = installAegis(theirs, "aegis").settings;
-    const twice = installAegis(once, "aegis");
+    const once = installPenny(theirs, "penny").settings;
+    const twice = installPenny(once, "penny");
     expect(twice.settings).toEqual(once);
     expect(twice.guard).toBe("already");
   });
 
   it("leaves an existing status line alone unless forced", () => {
     const withLine = { statusLine: { type: "command", command: "~/my-line.sh" } };
-    expect(installAegis(withLine, "aegis").statusLine).toBe("kept-existing");
-    expect(installAegis(withLine, "aegis").settings.statusLine).toEqual(withLine.statusLine);
-    expect(installAegis(withLine, "aegis", { force: true }).statusLine).toBe("installed");
+    expect(installPenny(withLine, "penny").statusLine).toBe("kept-existing");
+    expect(installPenny(withLine, "penny").settings.statusLine).toEqual(withLine.statusLine);
+    expect(installPenny(withLine, "penny", { force: true }).statusLine).toBe("installed");
   });
 
   it("uninstalls cleanly back to the user's settings", () => {
-    const { settings } = installAegis(theirs, "aegis");
-    const { settings: after, removed } = uninstallAegis(settings);
+    const { settings } = installPenny(theirs, "penny");
+    const { settings: after, removed } = uninstallPenny(settings);
     expect(removed).toEqual(["status line", "budget guard hook"]);
     expect(after).toEqual(theirs);
   });

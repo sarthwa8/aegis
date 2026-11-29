@@ -1,7 +1,7 @@
-// The budget guard Aegis installs into Claude Code as a PreToolUse hook, and
+// The budget guard Penny installs into Claude Code as a PreToolUse hook, and
 // the status line. Pure decision + rendering logic; I/O lives in commands.ts.
 //
-// Semantics match the Aegis agent: a one-time heads-up at 80%, and at 100%
+// Semantics match the Penny agent: a one-time heads-up at 80%, and at 100%
 // every tool call is denied with an instruction to finish or back out of the
 // current change and summarize. Claude Code shows the reason to the model, so
 // the session lands instead of being killed mid-edit.
@@ -23,16 +23,16 @@ export function guardDecision(spentUsd: number, budgetUsd: number | undefined, a
     return {
       kind: "deny",
       reason:
-        `Aegis budget reached: this session has used ${formatUSD(spentUsd)} of its ${formatUSD(budgetUsd)} budget. ` +
+        `Penny budget reached: this session has used ${formatUSD(spentUsd)} of its ${formatUSD(budgetUsd)} budget. ` +
         "Do not start new work. Finish or safely abandon the current change without further tool calls, then summarize " +
-        "what is done and what remains so the work can be handed off. (The developer can raise the cap with `aegis cc budget <usd>`.)",
+        "what is done and what remains so the work can be handed off. (The developer can raise the cap with `penny cc budget <usd>`.)",
     };
   }
   if (f >= WARN_FRACTION && !alreadyWarned) {
     return {
       kind: "warn",
       context:
-        `Aegis budget notice: ${Math.round(f * 100)}% of this session's ${formatUSD(budgetUsd)} budget is spent. ` +
+        `Penny budget notice: ${Math.round(f * 100)}% of this session's ${formatUSD(budgetUsd)} budget is spent. ` +
         "Prioritize finishing the current change; avoid starting anything new.",
     };
   }
@@ -66,7 +66,7 @@ export function renderStatusLine(
   opts: { color?: boolean; todayUsd?: number } = {},
 ): string {
   const c = opts.color === false ? { brass: "", dim: "", green: "", yellow: "", red: "", reset: "" } : C;
-  const parts: string[] = [`${c.brass}◆ aegis${c.reset}`, `${formatUSD(s.costUsd)} session`];
+  const parts: string[] = [`${c.brass}◆ penny${c.reset}`, `${formatUSD(s.costUsd)} session`];
   if (opts.todayUsd !== undefined) parts.push(`${c.dim}${formatUSD(opts.todayUsd)} today${c.reset}`);
   if (s.contextTokens) parts.push(`${c.dim}ctx ${Math.round(s.contextTokens / 1000)}k${c.reset}`);
   if (budgetUsd) {

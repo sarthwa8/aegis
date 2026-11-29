@@ -53,16 +53,16 @@ jobs:
       - name: Install the packed tarball the way users will
         run: |
           npm pack
-          npm install -g ./aegis-code-*.tgz
+          npm install -g ./penny-code-*.tgz
       - name: Run the installed binary
         run: |
-          aegis --version
-          aegis --help > /dev/null
-          aegis models > /dev/null
-          aegis estimate "add a health check endpoint" > /dev/null
-          aegis spend
-          aegis estimate "x" -m not-a-model && exit 1 || echo "unpriced model rejected as expected"
-          aegis --budget nope -p hi 2>&1 | grep -q "not a positive dollar amount" && echo "bad budget rejected as expected"
+          penny --version
+          penny --help > /dev/null
+          penny models > /dev/null
+          penny estimate "add a health check endpoint" > /dev/null
+          penny spend
+          penny estimate "x" -m not-a-model && exit 1 || echo "unpriced model rejected as expected"
+          penny --budget nope -p hi 2>&1 | grep -q "not a positive dollar amount" && echo "bad budget rejected as expected"
 
   cloud:
     name: Cloud (control plane)
@@ -101,7 +101,7 @@ jobs:
       - run: npm run build
 
   web:
-    name: Web (aegis-code site)
+    name: Web (penny-code site)
     runs-on: ubuntu-latest
     defaults:
       run:

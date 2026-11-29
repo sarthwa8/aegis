@@ -34,13 +34,13 @@ export function Explorer() {
 
   const load = useCallback(async (files: InputFile[], what: string) => {
     if (files.length === 0) {
-      setStatus({ text: "No .jsonl files there. Choose ~/.aegis/ledger.jsonl or your ~/.claude/projects folder.", error: true });
+      setStatus({ text: "No .jsonl files there. Choose ~/.penny/ledger.jsonl or your ~/.claude/projects folder.", error: true });
       return;
     }
     setStatus({ text: `Reading ${files.length} file${files.length === 1 ? "" : "s"}…` });
     const ds = await buildDataset(files);
     if (ds.sessions.length === 0) {
-      setStatus({ text: "Those files contain no priced usage. Expected an Aegis ledger or Claude Code transcripts.", error: true });
+      setStatus({ text: "Those files contain no priced usage. Expected an Penny ledger or Claude Code transcripts.", error: true });
       return;
     }
     setData(ds);
@@ -100,7 +100,7 @@ export function Explorer() {
           </button>
         </div>
         <p className="hint">
-          Aegis keeps its ledger at <code>~/.aegis/ledger.jsonl</code>. Claude Code keeps transcripts in{" "}
+          Penny keeps its ledger at <code>~/.penny/ledger.jsonl</code>. Claude Code keeps transcripts in{" "}
           <code>~/.claude/projects</code>; choose that folder to see all of it. On macOS, press <kbd>⌘ ⇧ .</kbd> in the file
           picker to show hidden folders. Everything is read in this tab. Nothing is uploaded.
         </p>
@@ -140,7 +140,7 @@ function Results({ data, r, label }: { data: Dataset; r: ReturnType<typeof rollu
       </div>
       <div className="verify">
         <span className="pill dim">{label}</span>
-        {r.bySource.aegis > 0 && <span className="pill dim">Aegis {usd(r.bySource.aegis)}</span>}
+        {r.bySource.penny > 0 && <span className="pill dim">Penny {usd(r.bySource.penny)}</span>}
         {r.bySource["claude-code"] > 0 && <span className="pill dim">Claude Code {usd(r.bySource["claude-code"])} at API prices</span>}
         {data.ledgers.map((l) =>
           l.chain.valid ? (
@@ -217,7 +217,7 @@ function Results({ data, r, label }: { data: Dataset; r: ReturnType<typeof rollu
                 <tr key={`${s.source}-${s.id}`}>
                   <td>
                     {s.firstPrompt ? s.firstPrompt.replace(/\s+/g, " ").slice(0, 70) : <span className="muted">{s.id.slice(0, 12)}</span>}{" "}
-                    <span className="src">{s.source === "aegis" ? "Aegis" : "Claude Code"}</span>
+                    <span className="src">{s.source === "penny" ? "Penny" : "Claude Code"}</span>
                     {s.branch && <div className="muted">{s.branch}</div>}
                   </td>
                   <td title={s.project}>{shortPath(s.project)}</td>

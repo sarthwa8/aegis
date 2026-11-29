@@ -83,7 +83,7 @@ export function StatusLine(props: StatusLineProps): React.ReactElement {
   return (
     <Box>
       <Text backgroundColor="blue" color="white">
-        {busy ? " ● aegis " : "   aegis "}
+        {busy ? " ● penny " : "   penny "}
       </Text>
       {shown.map((s, i) => (
         <Text key={i} color={s.color} dimColor={s.dim}>

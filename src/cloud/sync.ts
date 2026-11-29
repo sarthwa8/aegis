@@ -1,4 +1,4 @@
-// Pure selection logic for `aegis sync`: given the local hash-chained ledger
+// Pure selection logic for `penny sync`: given the local hash-chained ledger
 // and the hash we last pushed, work out exactly which records still need to go
 // up and what chain head they continue from. Kept pure so it's unit-tested
 // without any network.

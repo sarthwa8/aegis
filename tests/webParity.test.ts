@@ -1,6 +1,6 @@
 // The web Spend Explorer verifies ledgers in the browser with WebCrypto. Its
 // hash chain must match the CLI's byte for byte, or a ledger that passes
-// `aegis doctor` would show as tampered on the web.
+// `penny doctor` would show as tampered on the web.
 
 import { describe, expect, it } from "vitest";
 import { GENESIS_HASH, computeHash as cliHash, verifyChain as cliVerify } from "../src/cost/hashchain.js";

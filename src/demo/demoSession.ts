@@ -1,4 +1,4 @@
-// `aegis demo`: a scripted agent run through the REAL session layer.
+// `penny demo`: a scripted agent run through the REAL session layer.
 //
 // DemoSession replaces the Agent SDK with a script that feeds synthetic SDK
 // messages into AgentSession's own translator. Everything downstream is the
@@ -97,7 +97,7 @@ const OUTRO: Step[] = [
     kind: "say",
     text:
       "This is a scripted demo, so that's the end of the story. To run the real agent on your code:\n" +
-      "  export ANTHROPIC_API_KEY=sk-ant-...\n  aegis --budget 1",
+      "  export ANTHROPIC_API_KEY=sk-ant-...\n  penny --budget 1",
     usage: u(200, 60, 0, 0),
   },
 ];

@@ -76,7 +76,7 @@ export async function refreshLogin(
 export async function validToken(cfg: CloudConfig): Promise<{ idToken: string; updated?: Partial<CloudConfig> }> {
   const fresh = cfg.idToken && cfg.expiresAt && cfg.expiresAt - Date.now() > 60_000;
   if (fresh) return { idToken: cfg.idToken as string };
-  if (!cfg.refreshToken) throw new Error("Session expired. Run `aegis login` again.");
+  if (!cfg.refreshToken) throw new Error("Session expired. Run `penny login` again.");
   const r = await refreshLogin(cfg.region, cfg.clientId, cfg.refreshToken);
   return { idToken: r.idToken, updated: { idToken: r.idToken, expiresAt: r.expiresAt } };
 }

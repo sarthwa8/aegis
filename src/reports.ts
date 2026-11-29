@@ -1,4 +1,4 @@
-// `aegis spend`, `aegis estimate`, `aegis models` — the CLI-side cost
+// `penny spend`, `penny estimate`, `penny models` — the CLI-side cost
 // governance surface. Each returns a process exit code.
 
 import { readRecords, aggregate, todaySpend } from "./cost/ledger.js";
@@ -30,7 +30,7 @@ export function runSpendReport(opts: { by: "project" | "model" | "day" | "sessio
     return 0;
   }
   if (records.length === 0) {
-    console.log("No spend recorded yet. Every Aegis turn is logged to ~/.aegis/ledger.jsonl as it completes.");
+    console.log("No spend recorded yet. Every Penny turn is logged to ~/.penny/ledger.jsonl as it completes.");
     return 0;
   }
   if (rows.length === 0) {
@@ -59,7 +59,7 @@ export function runEstimate(opts: { prompt: string; model: string; cwd: string; 
   const c = ceilings({ model: opts.model, maxTurns: opts.maxTurns, promptTokens });
   if (!c) {
     console.error(
-      `No price known for "${opts.model}". Run \`aegis models\` for priced models, ` +
+      `No price known for "${opts.model}". Run \`penny models\` for priced models, ` +
         `or add a rate for it in ${PRICING_FILE}.`,
     );
     return 1;
@@ -73,7 +73,7 @@ export function runEstimate(opts: { prompt: string; model: string; cwd: string; 
 
   const n = `${opts.maxTurns} turn${opts.maxTurns === 1 ? "" : "s"}`;
   console.log("");
-  console.log(`${bold("aegis estimate")}  ${dim("·")}  ${opts.model}`);
+  console.log(`${bold("penny estimate")}  ${dim("·")}  ${opts.model}`);
   console.log("");
   console.log(`  Worst case     ≤ ${formatUSD(c.noCacheUsd).padEnd(9)} ${dim(`${n} at full output, nothing cached`)}`);
   console.log(`  With caching   ≤ ${formatUSD(c.cachedUsd).padEnd(9)} ${dim(`same ${n}, history re-read from the prompt cache`)}`);
@@ -87,7 +87,7 @@ export function runEstimate(opts: { prompt: string; model: string; cwd: string; 
   } else {
     console.log(`  Typical here     ${dim("no history for this project and model yet")}`);
   }
-  console.log(dim(`\n  No API call was made. Cap it with: aegis --budget ${suggestBudget(c.cachedUsd, typical?.p90SessionUsd)}`));
+  console.log(dim(`\n  No API call was made. Cap it with: penny --budget ${suggestBudget(c.cachedUsd, typical?.p90SessionUsd)}`));
   return 0;
 }
 
@@ -155,7 +155,7 @@ export function runSessions(opts: { cwd: string; all?: boolean; limit: number; j
     return 0;
   }
   if (rows.length === 0) {
-    console.log(opts.all ? "No sessions yet." : "No sessions in this directory yet. `aegis sessions --all` lists every project.");
+    console.log(opts.all ? "No sessions yet." : "No sessions in this directory yet. `penny sessions --all` lists every project.");
     return 0;
   }
   console.log("");
@@ -166,7 +166,7 @@ export function runSessions(opts: { cwd: string; all?: boolean; limit: number; j
     const flag = s.interrupted ? dim("  (ended mid-task)") : "";
     console.log(`${when}   ${formatUSD(s.costUsd).padStart(9)}   ${String(s.turns).padStart(5)}   ${oneLine(s.firstPrompt, 60)}${where}${flag}`);
   }
-  console.log(dim(`\nResume one with full context: aegis --resume <id>   ·   ids: aegis sessions --json`));
+  console.log(dim(`\nResume one with full context: penny --resume <id>   ·   ids: penny sessions --json`));
   return 0;
 }
 
@@ -178,7 +178,7 @@ export function runHandoffs(opts: { cwd: string; show?: boolean }): number {
       console.error("No handoffs in this project yet. Inside a session, /handoff writes one.");
       return 1;
     }
-    process.stdout.write(fs.readFileSync(latest.file, "utf8").replace(/^<!-- aegis:handoff[^\n]*-->\n/, ""));
+    process.stdout.write(fs.readFileSync(latest.file, "utf8").replace(/^<!-- penny:handoff[^\n]*-->\n/, ""));
     return 0;
   }
   if (all.length === 0) {
@@ -190,7 +190,7 @@ export function runHandoffs(opts: { cwd: string; show?: boolean }): number {
     const when = new Date(h.mtimeMs).toISOString().replace("T", " ").slice(0, 16);
     console.log(`${h.open ? "● open     " : dim("○ picked up")}  ${when}  ${oneLine(h.title, 60)}  ${dim(path.relative(opts.cwd, h.file))}`);
   }
-  console.log(dim("\nContinue the newest open one: aegis --pickup   ·   print it: aegis handoffs --show"));
+  console.log(dim("\nContinue the newest open one: penny --pickup   ·   print it: penny handoffs --show"));
   return 0;
 }
 

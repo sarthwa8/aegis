@@ -1,6 +1,6 @@
-// Add or remove Aegis's status line and budget hook in a Claude Code
+// Add or remove Penny's status line and budget hook in a Claude Code
 // settings.json. Pure: settings object in, settings object out. Anything that
-// isn't Aegis's is left exactly as it was.
+// isn't Penny's is left exactly as it was.
 
 export const MARK_STATUSLINE = "cc statusline";
 export const MARK_GUARD = "cc guard";
@@ -22,19 +22,19 @@ export interface InstallResult {
   guard: "installed" | "already";
 }
 
-export function installAegis(existing: Settings, aegisCommand: string, opts: { force?: boolean } = {}): InstallResult {
+export function installPenny(existing: Settings, pennyCommand: string, opts: { force?: boolean } = {}): InstallResult {
   const settings: Settings = structuredClone(existing);
 
   let statusLine: InstallResult["statusLine"];
   const current = settings.statusLine as { command?: string } | undefined;
   if (current?.command?.includes(MARK_STATUSLINE)) {
     statusLine = "already";
-    settings.statusLine = { type: "command", command: `${aegisCommand} ${MARK_STATUSLINE}`, padding: 0 };
+    settings.statusLine = { type: "command", command: `${pennyCommand} ${MARK_STATUSLINE}`, padding: 0 };
   } else if (current && !opts.force) {
     statusLine = "kept-existing";
   } else {
     statusLine = "installed";
-    settings.statusLine = { type: "command", command: `${aegisCommand} ${MARK_STATUSLINE}`, padding: 0 };
+    settings.statusLine = { type: "command", command: `${pennyCommand} ${MARK_STATUSLINE}`, padding: 0 };
   }
 
   const hooks = (settings.hooks ?? {}) as Record<string, HookMatcher[]>;
@@ -44,13 +44,13 @@ export function installAegis(existing: Settings, aegisCommand: string, opts: { f
   const cleaned = pre
     .map((m) => ({ ...m, hooks: (m.hooks ?? []).filter((h) => !h.command?.includes(MARK_GUARD)) }))
     .filter((m) => m.hooks.length > 0);
-  cleaned.push({ matcher: "*", hooks: [{ type: "command", command: `${aegisCommand} ${MARK_GUARD}`, timeout: 10 }] });
+  cleaned.push({ matcher: "*", hooks: [{ type: "command", command: `${pennyCommand} ${MARK_GUARD}`, timeout: 10 }] });
   settings.hooks = { ...hooks, PreToolUse: cleaned };
 
   return { settings, statusLine, guard };
 }
 
-export function uninstallAegis(existing: Settings): { settings: Settings; removed: string[] } {
+export function uninstallPenny(existing: Settings): { settings: Settings; removed: string[] } {
   const settings: Settings = structuredClone(existing);
   const removed: string[] = [];
   const sl = settings.statusLine as { command?: string } | undefined;
@@ -73,7 +73,7 @@ export function uninstallAegis(existing: Settings): { settings: Settings; remove
   return { settings, removed };
 }
 
-export function aegisInstalled(settings: Settings): { statusLine: boolean; guard: boolean } {
+export function pennyInstalled(settings: Settings): { statusLine: boolean; guard: boolean } {
   const sl = settings.statusLine as { command?: string } | undefined;
   const pre = ((settings.hooks as Record<string, HookMatcher[]> | undefined)?.PreToolUse ?? []) as HookMatcher[];
   return {

@@ -1,4 +1,4 @@
-// Non-interactive one-shot mode: `aegis -p "..."`. Streams the answer, prints a
+// Non-interactive one-shot mode: `penny -p "..."`. Streams the answer, prints a
 // cost summary, and records the run in the ledger. Built for scripts and CI:
 // distinct exit codes, an optional JSON result, and a hard budget.
 //
@@ -178,7 +178,7 @@ export async function runOneShot(args: OneShotArgs): Promise<number> {
     if (budgetHit) {
       process.stderr.write(
         `\x1b[33mBudget exhausted — the run was stopped at ${formatUSD(out.costUsd)}. ` +
-          `Re-run with a larger --budget, or continue interactively: aegis --resume ${out.sessionId}\x1b[0m\n`,
+          `Re-run with a larger --budget, or continue interactively: penny --resume ${out.sessionId}\x1b[0m\n`,
       );
     }
   }
@@ -191,7 +191,7 @@ function printAuthHelp(): void {
   process.stderr.write(
     [
       "",
-      "Aegis needs Claude API credentials.",
+      "Penny needs Claude API credentials.",
       "",
       "  1. Create a key at https://console.anthropic.com/settings/keys",
       "  2. export ANTHROPIC_API_KEY=sk-ant-...",

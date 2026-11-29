@@ -51,7 +51,7 @@ export function bindProject(opts: {
     handoff(note) {
       const file = writeHandoffNow("manual", note);
       if (!file) return ["Nothing to hand off yet: no turns have run in this session."];
-      return [`Handoff written to ${rel(file)}`, "Continue it later, cheaply, with: aegis --pickup  (or /pickup in a new session)"];
+      return [`Handoff written to ${rel(file)}`, "Continue it later, cheaply, with: penny --pickup  (or /pickup in a new session)"];
     },
 
     pickup() {

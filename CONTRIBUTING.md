@@ -1,11 +1,11 @@
-# Contributing to Aegis
+# Contributing to Penny
 
-Thanks for helping. Aegis is small on purpose. The bar for a change is that it makes the agent's spend more visible, more predictable, or more trustworthy, or that it fixes something broken.
+Thanks for helping. Penny is small on purpose. The bar for a change is that it makes the agent's spend more visible, more predictable, or more trustworthy, or that it fixes something broken.
 
 ## Setup
 
 ```bash
-git clone https://github.com/sarthwa8/aegis.git && cd aegis
+git clone https://github.com/sarthwa8/penny.git && cd penny
 npm install
 npm run dev -- demo        # run from source, no build step
 npm test                   # vitest
@@ -13,7 +13,7 @@ npm run typecheck
 npm run build              # → dist/cli.js
 ```
 
-A live session needs `ANTHROPIC_API_KEY`. Almost everything can be developed and tested without one: `aegis demo` drives the real session layer with scripted SDK messages.
+A live session needs `ANTHROPIC_API_KEY`. Almost everything can be developed and tested without one: `penny demo` drives the real session layer with scripted SDK messages.
 
 ## Ground rules
 

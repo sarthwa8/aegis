@@ -1,5 +1,5 @@
 import { version } from "../package.json";
 
-export const AEGIS_VERSION: string = version;
-export const AEGIS_NAME = "Aegis";
-export const AEGIS_TAGLINE = "A budget-governed coding agent for your terminal. Powered by Claude.";
+export const PENNY_VERSION: string = version;
+export const PENNY_NAME = "Penny";
+export const PENNY_TAGLINE = "A budget-governed coding agent for your terminal. Powered by Claude.";

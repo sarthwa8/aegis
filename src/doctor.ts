@@ -1,13 +1,13 @@
-// `aegis doctor` — environment + data health checks with actionable fixes.
+// `penny doctor` — environment + data health checks with actionable fixes.
 // Read-only except it never mutates; safe to run anytime.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { AEGIS_DIR, CONFIG_FILE, LEDGER_FILE } from "./config/paths.js";
+import { PENNY_DIR, CONFIG_FILE, LEDGER_FILE } from "./config/paths.js";
 import { readLedger, verifyLedger } from "./cost/ledger.js";
 import { loadConfig } from "./config/settings.js";
 import { isUnpriced } from "./cost/pricing.js";
-import { AEGIS_VERSION } from "./version.js";
+import { PENNY_VERSION } from "./version.js";
 import { ConfigError } from "./config/schema.js";
 
 type Status = "ok" | "warn" | "fail";
@@ -24,7 +24,7 @@ export function runDoctor(): number {
     checkAuth(),
     checkTty(),
     checkEngine(),
-    checkAegisDir(),
+    checkPennyDir(),
     checkConfig(),
     checkModel(),
     checkLedger(),
@@ -37,7 +37,7 @@ export function runDoctor(): number {
     : { ok: "", warn: "", fail: "" };
   const reset = tty ? "\x1b[0m" : "";
 
-  console.log(`\nAegis doctor · v${AEGIS_VERSION}\n`);
+  console.log(`\nPenny doctor · v${PENNY_VERSION}\n`);
   for (const c of checks) {
     console.log(`  ${color[c.status]}${glyph[c.status]}${reset} ${c.label}${c.detail ? ` — ${c.detail}` : ""}`);
     if (c.fix && c.status !== "ok") console.log(`      → ${c.fix}`);
@@ -69,7 +69,7 @@ function checkAuth(): Check {
 function checkTty(): Check {
   return process.stdin.isTTY
     ? { status: "ok", label: "Terminal", detail: "interactive TTY" }
-    : { status: "warn", label: "Terminal", detail: "not a TTY", fix: "Interactive mode needs a terminal; use `aegis -p` in scripts." };
+    : { status: "warn", label: "Terminal", detail: "not a TTY", fix: "Interactive mode needs a terminal; use `penny -p` in scripts." };
 }
 
 function checkEngine(): Check {
@@ -84,13 +84,13 @@ function checkEngine(): Check {
 }
 
 
-function checkAegisDir(): Check {
+function checkPennyDir(): Check {
   try {
-    fs.mkdirSync(AEGIS_DIR, { recursive: true });
-    fs.accessSync(AEGIS_DIR, fs.constants.W_OK);
-    return { status: "ok", label: "Data directory", detail: AEGIS_DIR };
+    fs.mkdirSync(PENNY_DIR, { recursive: true });
+    fs.accessSync(PENNY_DIR, fs.constants.W_OK);
+    return { status: "ok", label: "Data directory", detail: PENNY_DIR };
   } catch (err) {
-    return { status: "fail", label: "Data directory", detail: (err as Error).message, fix: `Ensure ${AEGIS_DIR} is writable.` };
+    return { status: "fail", label: "Data directory", detail: (err as Error).message, fix: `Ensure ${PENNY_DIR} is writable.` };
   }
 }
 
@@ -112,7 +112,7 @@ function checkModel(): Check {
   try {
     const model = loadConfig().defaultModel ?? "";
     return isUnpriced(model)
-      ? { status: "warn", label: "Default model", detail: `${model} (no local price)`, fix: "Add a rate in ~/.aegis/pricing.json, or `aegis config set model <id>` (see `aegis models`)." }
+      ? { status: "warn", label: "Default model", detail: `${model} (no local price)`, fix: "Add a rate in ~/.penny/pricing.json, or `penny config set model <id>` (see `penny models`)." }
       : { status: "ok", label: "Default model", detail: model };
   } catch {
     return { status: "warn", label: "Default model", detail: "config unreadable" };
@@ -126,7 +126,7 @@ function checkLedger(): Check {
       status: "warn",
       label: "Spend ledger",
       detail: `${records.length} records, ${skipped} corrupt line${skipped === 1 ? "" : "s"}`,
-      fix: "Run `aegis gc` to quarantine corrupt lines.",
+      fix: "Run `penny gc` to quarantine corrupt lines.",
     };
   }
   const chain = verifyLedger(LEDGER_FILE);

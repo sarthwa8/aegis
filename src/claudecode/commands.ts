@@ -1,11 +1,11 @@
-// `aegis cc …` — Aegis for people who use Claude Code.
+// `penny cc …` — Penny for people who use Claude Code.
 //
-//   aegis cc install [--budget 2]   status line + budget guard in ~/.claude/settings.json
-//   aegis cc budget [usd|off]       per-session budget the guard enforces
-//   aegis cc spend [--days 30]      what your Claude Code sessions cost at API prices
-//   aegis cc statusline             (called by Claude Code) one-line cost + budget
-//   aegis cc guard                  (called by Claude Code) PreToolUse budget hook
-//   aegis cc uninstall | status
+//   penny cc install [--budget 2]   status line + budget guard in ~/.claude/settings.json
+//   penny cc budget [usd|off]       per-session budget the guard enforces
+//   penny cc spend [--days 30]      what your Claude Code sessions cost at API prices
+//   penny cc statusline             (called by Claude Code) one-line cost + budget
+//   penny cc guard                  (called by Claude Code) PreToolUse budget hook
+//   penny cc uninstall | status
 //
 // The two commands Claude Code calls must never break it: any failure exits 0
 // with no output, which Claude Code treats as "no opinion".
@@ -14,26 +14,26 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { AEGIS_DIR, ensureAegisDir } from "../config/paths.js";
+import { PENNY_DIR, ensurePennyDir } from "../config/paths.js";
 import { loadRawConfig, saveConfig } from "../config/settings.js";
 import { readValidated, writeAtomic } from "../config/io.js";
 import { formatUSD } from "../cost/pricing.js";
 import { parseUsd } from "../args.js";
 import { localDay, mergeSummaries, summarizeTranscript, type TranscriptSummary } from "./transcript.js";
 import { guardDecision, hookOutput, renderStatusLine } from "./guard.js";
-import { aegisInstalled, installAegis, uninstallAegis } from "./settings.js";
+import { pennyInstalled, installPenny, uninstallPenny } from "./settings.js";
 import { z } from "zod";
 
-const GUARD_STATE = path.join(AEGIS_DIR, "cc-guard.json");
+const GUARD_STATE = path.join(PENNY_DIR, "cc-guard.json");
 const GuardStateSchema = z.object({ warned: z.record(z.string(), z.number()) });
 
 export function claudeDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
 }
 
-/** The budget the guard enforces: AEGIS_CC_BUDGET overrides the saved setting. */
+/** The budget the guard enforces: PENNY_CC_BUDGET overrides the saved setting. */
 export function ccBudget(): number | undefined {
-  const env = process.env.AEGIS_CC_BUDGET;
+  const env = process.env.PENNY_CC_BUDGET;
   if (env) {
     try {
       return parseUsd(env);
@@ -109,7 +109,7 @@ export async function runCcStatusline(): Promise<number> {
     const line = renderStatusLine(summary ?? { costUsd: 0, contextTokens: 0, unpricedModels: [] }, ccBudget());
     process.stdout.write(line + "\n");
   } catch {
-    process.stdout.write("◆ aegis\n");
+    process.stdout.write("◆ penny\n");
   }
   return 0;
 }
@@ -133,7 +133,7 @@ export async function runCcGuard(): Promise<number> {
     const out = hookOutput(decision);
     if (out) process.stdout.write(JSON.stringify(out) + "\n");
   } catch {
-    // fail open: never block Claude Code because of an Aegis error
+    // fail open: never block Claude Code because of an Penny error
   }
   return 0;
 }
@@ -151,7 +151,7 @@ function loadGuardState(): z.infer<typeof GuardStateSchema> {
 
 function saveGuardState(s: z.infer<typeof GuardStateSchema>): void {
   try {
-    ensureAegisDir();
+    ensurePennyDir();
     writeAtomic(GUARD_STATE, JSON.stringify(s));
   } catch {
     // best effort
@@ -174,15 +174,15 @@ function readSettings(file: string): Record<string, unknown> | undefined {
   }
 }
 
-/** How Claude Code should invoke Aegis: `aegis` if it's on PATH, else this exact install. */
-export function aegisCommand(): { command: string; ephemeral: boolean } {
+/** How Claude Code should invoke Penny: `penny` if it's on PATH, else this exact install. */
+export function pennyCommand(): { command: string; ephemeral: boolean } {
   const script = fs.realpathSync(process.argv[1] ?? "");
   const ephemeral = script.includes(`${path.sep}_npx${path.sep}`);
-  const which = spawnSync(process.platform === "win32" ? "where" : "command", process.platform === "win32" ? ["aegis"] : ["-v", "aegis"], {
+  const which = spawnSync(process.platform === "win32" ? "where" : "command", process.platform === "win32" ? ["penny"] : ["-v", "penny"], {
     shell: process.platform !== "win32",
     encoding: "utf8",
   });
-  if (which.status === 0 && which.stdout.trim()) return { command: "aegis", ephemeral: false };
+  if (which.status === 0 && which.stdout.trim()) return { command: "penny", ephemeral: false };
   // `node` from PATH survives Node upgrades; process.execPath is version-pinned.
   return { command: `node "${script}"`, ephemeral };
 }
@@ -191,24 +191,24 @@ export function runCcInstall(opts: { budget?: number; force?: boolean; project?:
   const file = settingsPath(Boolean(opts.project));
   const existing = readSettings(file);
   if (!existing) {
-    console.error(`${file} isn't valid JSON, so Aegis won't touch it. Fix it and run this again.`);
+    console.error(`${file} isn't valid JSON, so Penny won't touch it. Fix it and run this again.`);
     return 1;
   }
-  const { command, ephemeral } = aegisCommand();
+  const { command, ephemeral } = pennyCommand();
   if (ephemeral) {
-    console.error("Run this from a global install so Claude Code has a stable path to call:\n  npm i -g aegis-code && aegis cc install");
+    console.error("Run this from a global install so Claude Code has a stable path to call:\n  npm i -g penny-code && penny cc install");
     return 1;
   }
-  const result = installAegis(existing, command, { force: opts.force });
+  const result = installPenny(existing, command, { force: opts.force });
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.aegis-backup`);
+  if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.penny-backup`);
   writeAtomic(file, JSON.stringify(result.settings, null, 2) + "\n");
 
   if (opts.budget) saveConfig({ ...(loadRawConfig() ?? {}), claudeCodeBudgetUsd: opts.budget });
   const budget = ccBudget();
 
   console.log("");
-  console.log(`  Aegis is set up in Claude Code (${file})`);
+  console.log(`  Penny is set up in Claude Code (${file})`);
   console.log("");
   console.log(
     result.statusLine === "kept-existing"
@@ -218,11 +218,11 @@ export function runCcInstall(opts: { budget?: number; force?: boolean; project?:
   console.log(
     budget
       ? `  · budget guard: ${formatUSD(budget)} per session; tools are denied with a wrap-up instruction at the cap`
-      : "  · budget guard: installed but idle until you set a budget:  aegis cc budget 2",
+      : "  · budget guard: installed but idle until you set a budget:  penny cc budget 2",
   );
   console.log("");
-  console.log("  Restart Claude Code to pick it up. Undo any time: aegis cc uninstall");
-  if (fs.existsSync(`${file}.aegis-backup`)) console.log(`  Your previous settings are saved at ${file}.aegis-backup`);
+  console.log("  Restart Claude Code to pick it up. Undo any time: penny cc uninstall");
+  if (fs.existsSync(`${file}.penny-backup`)) console.log(`  Your previous settings are saved at ${file}.penny-backup`);
   console.log("");
   return 0;
 }
@@ -234,9 +234,9 @@ export function runCcUninstall(opts: { project?: boolean }): number {
     console.error(`${file} isn't valid JSON; nothing changed.`);
     return 1;
   }
-  const { settings, removed } = uninstallAegis(existing);
+  const { settings, removed } = uninstallPenny(existing);
   if (removed.length === 0) {
-    console.log("Aegis isn't installed in Claude Code; nothing to remove.");
+    console.log("Penny isn't installed in Claude Code; nothing to remove.");
     return 0;
   }
   writeAtomic(file, JSON.stringify(settings, null, 2) + "\n");
@@ -247,8 +247,8 @@ export function runCcUninstall(opts: { project?: boolean }): number {
 export function runCcBudget(value?: string): number {
   if (!value) {
     const b = ccBudget();
-    console.log(b ? `Claude Code sessions are capped at ${formatUSD(b)} each.` : "No Claude Code budget set. Set one: aegis cc budget 2");
-    if (process.env.AEGIS_CC_BUDGET) console.log("(from the AEGIS_CC_BUDGET environment variable)");
+    console.log(b ? `Claude Code sessions are capped at ${formatUSD(b)} each.` : "No Claude Code budget set. Set one: penny cc budget 2");
+    if (process.env.PENNY_CC_BUDGET) console.log("(from the PENNY_CC_BUDGET environment variable)");
     return 0;
   }
   const cfg = { ...(loadRawConfig() ?? {}) };
@@ -272,13 +272,13 @@ export function runCcBudget(value?: string): number {
 export function runCcStatus(): number {
   const file = settingsPath(false);
   const s = readSettings(file) ?? {};
-  const inst = aegisInstalled(s);
+  const inst = pennyInstalled(s);
   const b = ccBudget();
   console.log("");
   console.log(`  status line   ${inst.statusLine ? "installed" : "not installed"}`);
   console.log(`  budget guard  ${inst.guard ? "installed" : "not installed"}${inst.guard ? (b ? ` · ${formatUSD(b)} per session` : " · idle (no budget set)") : ""}`);
   console.log(`  settings      ${file}`);
-  if (!inst.statusLine || !inst.guard) console.log("\n  Set up: aegis cc install --budget 2");
+  if (!inst.statusLine || !inst.guard) console.log("\n  Set up: penny cc install --budget 2");
   console.log("");
   return 0;
 }
@@ -412,6 +412,6 @@ export function runCcSpend(opts: { days: number; json?: boolean }): number {
     }
   }
   if (r.unpricedModels.length) console.log(d(`\nNo price for: ${r.unpricedModels.join(", ")} (counted as $0).`));
-  console.log(d("\nCap future sessions: aegis cc install --budget 2"));
+  console.log(d("\nCap future sessions: penny cc install --budget 2"));
   return 0;
 }

@@ -3,7 +3,7 @@
 // via the provided context).
 
 import { formatUSD } from "./cost/pricing.js";
-import { AEGIS_NAME, AEGIS_VERSION } from "./version.js";
+import { PENNY_NAME, PENNY_VERSION } from "./version.js";
 
 export interface CommandContext {
   setModel: (model: string) => Promise<void>;
@@ -42,7 +42,7 @@ export interface CommandResult {
 }
 
 const HELP = [
-  `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`,
+  `${PENNY_NAME} v${PENNY_VERSION} — Powered by Claude`,
   "",
   "  /help              show this help",
   "  /model [name]      show or switch the model",

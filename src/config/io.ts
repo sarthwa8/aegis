@@ -47,7 +47,7 @@ export function writeAtomic(file: string, data: string): void {
 
 /**
  * Advisory lock via an exclusive lockfile, with stale-lock reclaim. Used for
- * read-modify-write files (the sessions index) so two Aegis instances in
+ * read-modify-write files (the sessions index) so two Penny instances in
  * different terminals can't clobber each other. Appends (the ledger) don't
  * need this — O_APPEND makes them atomic per write.
  */

@@ -2,7 +2,7 @@
 //
 // The table only affects the live meter and pre-run estimates — when the SDK
 // reports an authoritative cost on a result message, that number wins (see
-// meter.ts). Users can patch prices without a release via ~/.aegis/pricing.json.
+// meter.ts). Users can patch prices without a release via ~/.penny/pricing.json.
 
 export interface TokenUsage {
   inputTokens: number;
@@ -48,7 +48,7 @@ export const BUILTIN_PRICING: Readonly<Record<string, Rate>> = {
 
 let overrides: Record<string, Rate> = {};
 
-/** Merge user-supplied price overrides (from ~/.aegis/pricing.json). */
+/** Merge user-supplied price overrides (from ~/.penny/pricing.json). */
 export function setPricingOverrides(table: Record<string, Rate>): void {
   overrides = table;
 }
@@ -89,7 +89,7 @@ export function isUnpriced(model: string): boolean {
   return resolveRate(model) === undefined;
 }
 
-/** Model ids with a built-in price, for `aegis models` and error hints. */
+/** Model ids with a built-in price, for `penny models` and error hints. */
 export function knownModels(): string[] {
   return Object.keys({ ...BUILTIN_PRICING, ...overrides });
 }

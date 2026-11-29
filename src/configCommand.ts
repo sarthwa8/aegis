@@ -1,15 +1,15 @@
-// `aegis config` — read and write ~/.aegis/config.json without hand-editing.
+// `penny config` — read and write ~/.penny/config.json without hand-editing.
 
 import { CONFIG_FILE } from "./config/paths.js";
 import { DEFAULT_MODEL, loadRawConfig, saveConfig } from "./config/settings.js";
-import type { AegisConfig } from "./config/settings.js";
+import type { PennyConfig } from "./config/settings.js";
 import { parseUsd } from "./args.js";
 import { formatUSD, isUnpriced } from "./cost/pricing.js";
 
 const KEYS = {
   model: "defaultModel",
   budget: "defaultBudgetUsd",
-} as const satisfies Record<string, keyof AegisConfig>;
+} as const satisfies Record<string, keyof PennyConfig>;
 
 type Key = keyof typeof KEYS;
 
@@ -23,14 +23,14 @@ export function runConfigShow(): number {
   console.log(`  model    ${raw.defaultModel ?? `${DEFAULT_MODEL}  (default)`}`);
   console.log(`  budget   ${raw.defaultBudgetUsd !== undefined ? `${formatUSD(raw.defaultBudgetUsd)} per session` : "none — sessions are unbudgeted unless you pass --budget"}`);
   console.log(`\n  ${CONFIG_FILE}`);
-  console.log("  Change with: aegis config set budget 2   ·   aegis config set model claude-sonnet-5-5\n");
+  console.log("  Change with: penny config set budget 2   ·   penny config set model claude-sonnet-5-5\n");
   return 0;
 }
 
 export function runConfigSet(rawKey: string, value: string): number {
   const key = asKey(rawKey);
   if (!key) return unknownKey(rawKey);
-  const cfg: AegisConfig = { ...(loadRawConfig() ?? {}) };
+  const cfg: PennyConfig = { ...(loadRawConfig() ?? {}) };
   if (key === "budget") {
     try {
       cfg.defaultBudgetUsd = parseUsd(value);
@@ -52,7 +52,7 @@ export function runConfigSet(rawKey: string, value: string): number {
 export function runConfigUnset(rawKey: string): number {
   const key = asKey(rawKey);
   if (!key) return unknownKey(rawKey);
-  const cfg: AegisConfig = { ...(loadRawConfig() ?? {}) };
+  const cfg: PennyConfig = { ...(loadRawConfig() ?? {}) };
   delete cfg[KEYS[key]];
   saveConfig(cfg);
   console.log(key === "budget" ? "Default budget removed." : `Default model reset to ${DEFAULT_MODEL}.`);

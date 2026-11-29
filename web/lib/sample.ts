@@ -1,4 +1,4 @@
-// A deterministic sample Aegis ledger, so the Spend Explorer shows something
+// A deterministic sample Penny ledger, so the Spend Explorer shows something
 // real-shaped before anyone drops in their own files. Clearly labeled as
 // sample data in the UI. The hash chain is built for real, so verification runs.
 

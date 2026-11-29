@@ -1,4 +1,4 @@
-// Spend Explorer core: turn dropped files (an Aegis ledger, or Claude Code
+// Spend Explorer core: turn dropped files (an Penny ledger, or Claude Code
 // transcripts) into per-session spend, then roll it up. Pure and synchronous
 // except for ledger chain verification. Nothing here touches the network.
 
@@ -6,7 +6,7 @@ import { costUSD, resolveRate, BUILTIN_PRICING } from "./shared/cost/pricing";
 import { localDay, mergeSummaries, summarizeTranscript, type TranscriptSummary } from "./shared/claudecode/transcript";
 import { verifyChain, type ChainVerification } from "./hashchain";
 
-export type Source = "aegis" | "claude-code";
+export type Source = "penny" | "claude-code";
 
 export interface Tokens {
   input: number;
@@ -71,7 +71,7 @@ function firstJson(text: string): Record<string, unknown> | undefined {
 export function detect(text: string): Source | undefined {
   const o = firstJson(text);
   if (!o) return undefined;
-  if ("costUsd" in o && "sessionId" in o && "usage" in o) return "aegis";
+  if ("costUsd" in o && "sessionId" in o && "usage" in o) return "penny";
   if (text.includes('"type":"assistant"') || text.includes('"type":"user"') || "sessionId" in o) return "claude-code";
   return undefined;
 }
@@ -84,7 +84,7 @@ function parseLedger(text: string): LedgerRecord[] {
       const r = JSON.parse(line) as LedgerRecord;
       if (typeof r.costUsd === "number" && r.usage && typeof r.sessionId === "string") out.push(r);
     } catch {
-      // torn line; the CLI's `aegis gc` repairs these
+      // torn line; the CLI's `penny gc` repairs these
     }
   }
   return out;
@@ -95,7 +95,7 @@ function ledgerSessions(records: LedgerRecord[]): SessionSpend[] {
   for (const r of records) {
     const s =
       map.get(r.sessionId) ??
-      ({ id: r.sessionId, source: "aegis", project: r.projectDir, firstPrompt: "", branch: "", lastAt: r.ts, turns: 0, costUsd: 0, byModel: {}, byDay: {} } as SessionSpend);
+      ({ id: r.sessionId, source: "penny", project: r.projectDir, firstPrompt: "", branch: "", lastAt: r.ts, turns: 0, costUsd: 0, byModel: {}, byDay: {} } as SessionSpend);
     s.turns += 1;
     s.costUsd += r.costUsd;
     if (r.ts > s.lastAt) s.lastAt = r.ts;
@@ -142,7 +142,7 @@ export async function buildDataset(files: InputFile[]): Promise<Dataset> {
   const ordered = [...files].sort((a, b) => Number(a.name.includes("subagents")) - Number(b.name.includes("subagents")));
   for (const f of ordered) {
     const kind = detect(f.text);
-    if (kind === "aegis") {
+    if (kind === "penny") {
       const records = parseLedger(f.text);
       ledgers.push({ file: f.name, records: records.length, chain: await verifyChain(records) });
       sessions.push(...ledgerSessions(records));
@@ -175,7 +175,7 @@ export function rollup(sessions: SessionSpend[]): Rollup {
   const days = new Map<string, number>();
   const projects = new Map<string, { costUsd: number; sessions: number }>();
   const models = new Map<string, { costUsd: number; tokens: Tokens }>();
-  const bySource: Record<Source, number> = { aegis: 0, "claude-code": 0 };
+  const bySource: Record<Source, number> = { penny: 0, "claude-code": 0 };
   let total = 0;
   let inputSide = 0;
   let cacheRead = 0;

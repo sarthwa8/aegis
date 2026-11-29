@@ -145,7 +145,7 @@ export function readRecords(file: string): LedgerRecord[] {
 
 /**
  * Rewrite the ledger dropping any torn/corrupt lines. Returns how many were
- * removed. Used by `aegis gc` / recovery — not on the hot path.
+ * removed. Used by `penny gc` / recovery — not on the hot path.
  */
 export function repairLedger(file: string): number {
   const { records, skipped } = readLedger(file);

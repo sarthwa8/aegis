@@ -1,6 +1,6 @@
 // Project memory: short notes you want every future session to know ("use
 // pnpm", "never touch generated/"), saved with /remember and stored in
-// <project>/.aegis/memory.md as a bullet list you can edit or commit.
+// <project>/.penny/memory.md as a bullet list you can edit or commit.
 //
 // Notes are appended to the system prompt, which is paid for (from the prompt
 // cache) on every request, so memory is deliberately kept small.
@@ -11,7 +11,7 @@ import path from "node:path";
 export const MEMORY_SOFT_LIMIT_CHARS = 4_000;
 
 export function memoryFile(cwd: string): string {
-  return path.join(cwd, ".aegis", "memory.md");
+  return path.join(cwd, ".penny", "memory.md");
 }
 
 export function readMemory(cwd: string): string[] {
@@ -35,7 +35,7 @@ function writeMemory(cwd: string, notes: string[]): void {
   const body = [
     "# Project memory",
     "",
-    "Notes Aegis adds to every session in this project. Edit freely; one note per bullet.",
+    "Notes Penny adds to every session in this project. Edit freely; one note per bullet.",
     "",
     ...notes.map((n) => `- ${n}`),
     "",

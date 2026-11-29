@@ -14,7 +14,7 @@ import type { Effort } from "../session/agentSession.js";
 import { QuestionPrompt } from "./QuestionPrompt.js";
 import { runCommand, type ProjectCommands } from "../commands.js";
 import { isUnpriced, formatUSD } from "../cost/pricing.js";
-import { AEGIS_NAME, AEGIS_VERSION } from "../version.js";
+import { PENNY_NAME, PENNY_VERSION } from "../version.js";
 
 type Mode = "idle" | "busy" | "permission" | "question";
 
@@ -88,12 +88,12 @@ export function App(props: AppProps): React.ReactElement {
   useEffect(() => {
     const banner: TranscriptItem[] = demo
       ? [
-          { id: nextId(), kind: "notice", text: `${AEGIS_NAME} v${AEGIS_VERSION} — demo mode`, level: "info" },
+          { id: nextId(), kind: "notice", text: `${PENNY_NAME} v${PENNY_VERSION} — demo mode`, level: "info" },
           { id: nextId(), kind: "notice", text: "A scripted agent on the real budget engine. No API calls, nothing billed.", level: "info" },
           { id: nextId(), kind: "notice", text: "Ask for anything, e.g. \"fix the flaky login test\", then press Enter.", level: "info" },
         ]
       : [
-          { id: nextId(), kind: "notice", text: `${AEGIS_NAME} v${AEGIS_VERSION} — Powered by Claude`, level: "info" },
+          { id: nextId(), kind: "notice", text: `${PENNY_NAME} v${PENNY_VERSION} — Powered by Claude`, level: "info" },
           { id: nextId(), kind: "notice", text: "Type /help for commands · Esc interrupts the agent · Ctrl+C exits", level: "info" },
         ];
     for (const note of initialNotices ?? []) {

@@ -4,7 +4,7 @@ import { GITHUB } from "../components/Chrome";
 
 export const metadata: Metadata = {
   title: "Docs",
-  description: "Install Aegis, set budgets, plan before you pay, hand off work, and add a cost meter and budget cap to Claude Code.",
+  description: "Install Penny, set budgets, plan before you pay, hand off work, and add a cost meter and budget cap to Claude Code.",
 };
 
 const SECTIONS: [string, string][] = [
@@ -36,18 +36,18 @@ export default function Docs() {
         ))}
       </nav>
       <article className="doc">
-        <h1>Aegis docs</h1>
+        <h1>Penny docs</h1>
         <p className="lede">
-          Aegis is a coding agent for your terminal with cost control built in, and a set of tools that bring the same
+          Penny is a coding agent for your terminal with cost control built in, and a set of tools that bring the same
           control to Claude Code. This page covers both.
         </p>
 
         <section id="install">
           <h2>Install</h2>
-          <p>Aegis needs Node.js 20 or newer.</p>
+          <p>Penny needs Node.js 20 or newer.</p>
           <pre>
-            <code>{`npm install -g aegis-code        # installs the \`aegis\` command
-aegis demo                       # a scripted tour: no API key, nothing billed`}</code>
+            <code>{`npm install -g penny-code        # installs the \`penny\` command
+penny demo                       # a scripted tour: no API key, nothing billed`}</code>
           </pre>
           <p>
             To run the real agent, give it a Claude API key from{" "}
@@ -55,19 +55,19 @@ aegis demo                       # a scripted tour: no API key, nothing billed`}
           </p>
           <pre>
             <code>{`export ANTHROPIC_API_KEY=sk-ant-...
-aegis --budget 1`}</code>
+penny --budget 1`}</code>
           </pre>
           <p>
             Amazon Bedrock, Google Vertex AI and Microsoft Foundry work too: set <code>CLAUDE_CODE_USE_BEDROCK=1</code>,{" "}
             <code>CLAUDE_CODE_USE_VERTEX=1</code> or <code>CLAUDE_CODE_USE_FOUNDRY=1</code> with that platform&apos;s usual
-            credentials. <code>aegis doctor</code> checks your setup.
+            credentials. <code>penny doctor</code> checks your setup.
           </p>
         </section>
 
         <section id="first-session">
           <h2>First session</h2>
           <p>
-            Run <code>aegis</code> in a project. The agent reads code, edits files and runs commands, and asks before anything
+            Run <code>penny</code> in a project. The agent reads code, edits files and runs commands, and asks before anything
             sensitive: edits show a line diff, and risky shell commands (<code>rm -rf</code>, <code>curl | sh</code>,{" "}
             <code>sudo</code>, force-push, writes outside the project) are flagged with a reason. Choose allow once, always allow
             for this project, or deny with a reason the agent sees.
@@ -78,7 +78,7 @@ aegis --budget 1`}</code>
             and prints the session&apos;s cost and how to resume it.
           </p>
           <p>
-            Your project&apos;s <code>CLAUDE.md</code> and <code>.claude/settings.json</code> are honored, because Aegis runs on the
+            Your project&apos;s <code>CLAUDE.md</code> and <code>.claude/settings.json</code> are honored, because Penny runs on the
             same engine as Claude Code.
           </p>
         </section>
@@ -86,8 +86,8 @@ aegis --budget 1`}</code>
         <section id="budgets">
           <h2>Budgets</h2>
           <p>
-            <code>aegis --budget 0.50</code> caps the session at 50 cents. Set a default for every session with{" "}
-            <code>aegis config set budget 2</code>. Budgets are parsed strictly: <code>5</code>, <code>0.50</code> and{" "}
+            <code>penny --budget 0.50</code> caps the session at 50 cents. Set a default for every session with{" "}
+            <code>penny config set budget 2</code>. Budgets are parsed strictly: <code>5</code>, <code>0.50</code> and{" "}
             <code>$5</code> work, and anything else is an error rather than a silently unbudgeted session.
           </p>
           <table>
@@ -125,8 +125,8 @@ aegis --budget 1`}</code>
         <section id="plan">
           <h2>Plan, then pay</h2>
           <p>
-            Start with <code>aegis --plan</code>, or type <code>/plan</code> in a session. The agent investigates read-only and
-            then proposes a plan. Aegis shows the plan with an estimate of what carrying it out will cost, based on the number of
+            Start with <code>penny --plan</code>, or type <code>/plan</code> in a session. The agent investigates read-only and
+            then proposes a plan. Penny shows the plan with an estimate of what carrying it out will cost, based on the number of
             steps and the current context size, and asks:
           </p>
           <ul>
@@ -149,18 +149,18 @@ aegis --budget 1`}</code>
         <section id="handoffs">
           <h2>Handoffs and pickup</h2>
           <p>
-            A handoff is a one-page markdown note in <code>.aegis/handoffs/</code>: why the session stopped, what it cost, the
+            A handoff is a one-page markdown note in <code>.penny/handoffs/</code>: why the session stopped, what it cost, the
             branch and uncommitted diff, the files changed, the commands run, and the agent&apos;s own account of what&apos;s done and
             what isn&apos;t. One is written automatically when the budget stops a session, and when you quit after the agent
             changed files. <code>/handoff [note]</code> writes one whenever you like, with your note on top.
           </p>
           <p>
-            <code>aegis --pickup</code> (or <code>/pickup</code>) starts a fresh session from the newest open handoff. This is
-            usually much cheaper than <code>aegis --resume &lt;id&gt;</code>: resuming re-reads the whole earlier transcript on
+            <code>penny --pickup</code> (or <code>/pickup</code>) starts a fresh session from the newest open handoff. This is
+            usually much cheaper than <code>penny --resume &lt;id&gt;</code>: resuming re-reads the whole earlier transcript on
             every turn, while pickup starts from one page. Use resume when the exact earlier conversation matters.
           </p>
           <p>
-            <code>aegis handoffs</code> lists the notes; <code>aegis handoffs --show</code> prints the newest. They&apos;re plain
+            <code>penny handoffs</code> lists the notes; <code>penny handoffs --show</code> prints the newest. They&apos;re plain
             markdown, so you can also hand one to a teammate.
           </p>
         </section>
@@ -182,7 +182,7 @@ aegis --budget 1`}</code>
         <section id="memory">
           <h2>Memory and effort</h2>
           <p>
-            <code>/remember use pnpm, never npm</code> saves a note to <code>.aegis/memory.md</code> that every future session in
+            <code>/remember use pnpm, never npm</code> saves a note to <code>.penny/memory.md</code> that every future session in
             the project follows. <code>/memory</code> lists notes and <code>/forget 2</code> removes one. Keep it short: every
             request pays to read it.
           </p>
@@ -192,15 +192,15 @@ aegis --budget 1`}</code>
           </p>
           <p>
             <code>/context</code> shows how many tokens the conversation has grown to and what each request costs to re-read it.
-            Past 150k tokens Aegis suggests a handoff, because by then a fresh session is usually the cheaper way to continue.
+            Past 150k tokens Penny suggests a handoff, because by then a fresh session is usually the cheaper way to continue.
           </p>
         </section>
 
         <section id="estimates">
           <h2>Estimates</h2>
           <pre>
-            <code>{`aegis estimate "add rate limiting to the login route"
-aegis estimate "..." -m claude-sonnet-5-5 --max-turns 10`}</code>
+            <code>{`penny estimate "add rate limiting to the login route"
+penny estimate "..." -m claude-sonnet-5-5 --max-turns 10`}</code>
           </pre>
           <p>
             You get three clearly labeled numbers, and no API call is made. The <strong>worst case</strong> assumes every turn
@@ -213,16 +213,16 @@ aegis estimate "..." -m claude-sonnet-5-5 --max-turns 10`}</code>
         <section id="spend">
           <h2>Spend and history</h2>
           <p>
-            Every turn is appended to <code>~/.aegis/ledger.jsonl</code>. Each record is SHA-256 hash-chained to the previous one,
-            so an edited or reordered record is detectable; <code>aegis doctor</code> verifies the chain.
+            Every turn is appended to <code>~/.penny/ledger.jsonl</code>. Each record is SHA-256 hash-chained to the previous one,
+            so an edited or reordered record is detectable; <code>penny doctor</code> verifies the chain.
           </p>
           <pre>
-            <code>{`aegis spend                     # by project
-aegis spend --by day --days 7
-aegis spend --by branch         # what a feature cost in agent spend
-aegis spend --by session --json
-aegis sessions                  # past sessions here, with cost
-aegis models                    # built-in prices`}</code>
+            <code>{`penny spend                     # by project
+penny spend --by day --days 7
+penny spend --by branch         # what a feature cost in agent spend
+penny spend --by session --json
+penny sessions                  # past sessions here, with cost
+penny models                    # built-in prices`}</code>
           </pre>
           <p>
             For charts, open the <Link href="/explorer">Spend Explorer</Link> and choose your ledger. It runs in your browser.
@@ -232,12 +232,12 @@ aegis models                    # built-in prices`}</code>
         <section id="claude-code">
           <h2>Claude Code</h2>
           <p>
-            If you use Claude Code, Aegis can give it a cost meter and a per-session budget without changing how you work.
+            If you use Claude Code, Penny can give it a cost meter and a per-session budget without changing how you work.
           </p>
           <pre>
-            <code>{`npm install -g aegis-code
-aegis cc install --budget 2     # status line + budget guard, $2 per session
-aegis cc spend                  # what your Claude Code sessions cost`}</code>
+            <code>{`npm install -g penny-code
+penny cc install --budget 2     # status line + budget guard, $2 per session
+penny cc spend                  # what your Claude Code sessions cost`}</code>
           </pre>
           <h3>What install changes</h3>
           <p>
@@ -256,18 +256,18 @@ aegis cc spend                  # what your Claude Code sessions cost`}</code>
             </li>
           </ul>
           <p>
-            Restart Claude Code afterwards. <code>aegis cc budget 5</code> changes the cap (running sessions pick it up on their
-            next tool call), <code>aegis cc budget off</code> removes it, and <code>aegis cc uninstall</code> removes both
-            entries and leaves your other settings exactly as they were. You can also set <code>AEGIS_CC_BUDGET</code> for a
+            Restart Claude Code afterwards. <code>penny cc budget 5</code> changes the cap (running sessions pick it up on their
+            next tool call), <code>penny cc budget off</code> removes it, and <code>penny cc uninstall</code> removes both
+            entries and leaves your other settings exactly as they were. You can also set <code>PENNY_CC_BUDGET</code> for a
             single session.
           </p>
           <div className="callout">
-            The guard fails open. If anything goes wrong inside Aegis, such as an unreadable config or an unexpected transcript,
+            The guard fails open. If anything goes wrong inside Penny, such as an unreadable config or an unexpected transcript,
             it lets the tool call through rather than block your work.
           </div>
           <h3>How costs are computed</h3>
           <p>
-            Claude Code records each API response&apos;s token counts in its transcripts. Aegis prices them at list prices, counts
+            Claude Code records each API response&apos;s token counts in its transcripts. Penny prices them at list prices, counts
             each response once, and includes subagent transcripts. On a subscription plan, the figure is what the same usage
             would cost on the API: a useful measure of how hard you&apos;re using it, not a bill.
           </p>
@@ -276,7 +276,7 @@ aegis cc spend                  # what your Claude Code sessions cost`}</code>
         <section id="ci">
           <h2>Scripts and CI</h2>
           <pre>
-            <code>{`aegis -p "summarize what changed in src/" --budget 0.25 --json`}</code>
+            <code>{`penny -p "summarize what changed in src/" --budget 0.25 --json`}</code>
           </pre>
           <p>
             One-shot mode is read-only unless you pass <code>--allow-write</code>. Exit codes: <code>0</code> success,{" "}
@@ -290,7 +290,7 @@ aegis cc spend                  # what your Claude Code sessions cost`}</code>
           <p>
             For a team that wants one view of its agent spend, the repository&apos;s <code>cloud/</code> folder contains a
             serverless control plane for your own AWS account (Lambda, DynamoDB, Cognito, Terraform). Developers run{" "}
-            <code>aegis login</code> and <code>aegis sync</code>; the server re-verifies each device&apos;s hash chain before
+            <code>penny login</code> and <code>penny sync</code>; the server re-verifies each device&apos;s hash chain before
             recording anything, so a rollup sourced from many laptops can be trusted. It also serves org policy: per-session
             and per-developer daily caps, and model allow and block lists. It&apos;s in beta; see the{" "}
             <a href={`${GITHUB}/tree/main/cloud#readme`}>deploy guide</a>.
@@ -300,14 +300,14 @@ aegis cc spend                  # what your Claude Code sessions cost`}</code>
         <section id="config">
           <h2>Configuration</h2>
           <pre>
-            <code>{`aegis config                        # show settings
-aegis config set budget 2           # default per-session budget
-aegis config set model claude-sonnet-5-5
-aegis config unset budget`}</code>
+            <code>{`penny config                        # show settings
+penny config set budget 2           # default per-session budget
+penny config set model claude-sonnet-5-5
+penny config unset budget`}</code>
           </pre>
           <p>
-            Prices ship with Aegis. To add a model or correct a price without waiting for a release, create{" "}
-            <code>~/.aegis/pricing.json</code> (USD per million tokens):
+            Prices ship with Penny. To add a model or correct a price without waiting for a release, create{" "}
+            <code>~/.penny/pricing.json</code> (USD per million tokens):
           </p>
           <pre>
             <code>{`{ "my-model": { "in": 3, "out": 15, "cacheRead": 0.3, "cacheWrite": 3.75 } }`}</code>
@@ -318,18 +318,18 @@ aegis config unset budget`}</code>
           <h2>Command reference</h2>
           <table>
             <tbody>
-              <tr><td>aegis</td><td>Interactive session. <code>--budget</code>, <code>-m</code>, <code>--plan</code>, <code>--effort</code>, <code>-c</code> continue, <code>-r &lt;id&gt;</code> resume, <code>--pickup</code>.</td></tr>
-              <tr><td>aegis -p &quot;…&quot;</td><td>One prompt, non-interactive. <code>--allow-write</code>, <code>--json</code>, <code>--budget</code>.</td></tr>
-              <tr><td>aegis demo</td><td>Scripted tour on the real engine.</td></tr>
-              <tr><td>aegis estimate</td><td>Cost ceilings and your typical cost. No API call.</td></tr>
-              <tr><td>aegis spend</td><td>Spend by project, model, day, session or branch.</td></tr>
-              <tr><td>aegis sessions</td><td>Past sessions with cost.</td></tr>
-              <tr><td>aegis handoffs</td><td>Handoff notes in this project.</td></tr>
-              <tr><td>aegis models</td><td>Built-in prices.</td></tr>
-              <tr><td>aegis config</td><td>Default budget and model.</td></tr>
-              <tr><td>aegis cc …</td><td>install, uninstall, budget, spend, status for Claude Code.</td></tr>
-              <tr><td>aegis doctor</td><td>Checks credentials, config and ledger integrity.</td></tr>
-              <tr><td>aegis gc</td><td>Repairs a ledger after a crash mid-write.</td></tr>
+              <tr><td>penny</td><td>Interactive session. <code>--budget</code>, <code>-m</code>, <code>--plan</code>, <code>--effort</code>, <code>-c</code> continue, <code>-r &lt;id&gt;</code> resume, <code>--pickup</code>.</td></tr>
+              <tr><td>penny -p &quot;…&quot;</td><td>One prompt, non-interactive. <code>--allow-write</code>, <code>--json</code>, <code>--budget</code>.</td></tr>
+              <tr><td>penny demo</td><td>Scripted tour on the real engine.</td></tr>
+              <tr><td>penny estimate</td><td>Cost ceilings and your typical cost. No API call.</td></tr>
+              <tr><td>penny spend</td><td>Spend by project, model, day, session or branch.</td></tr>
+              <tr><td>penny sessions</td><td>Past sessions with cost.</td></tr>
+              <tr><td>penny handoffs</td><td>Handoff notes in this project.</td></tr>
+              <tr><td>penny models</td><td>Built-in prices.</td></tr>
+              <tr><td>penny config</td><td>Default budget and model.</td></tr>
+              <tr><td>penny cc …</td><td>install, uninstall, budget, spend, status for Claude Code.</td></tr>
+              <tr><td>penny doctor</td><td>Checks credentials, config and ledger integrity.</td></tr>
+              <tr><td>penny gc</td><td>Repairs a ledger after a crash mid-write.</td></tr>
             </tbody>
           </table>
           <h3>In a session</h3>
@@ -351,8 +351,8 @@ aegis config unset budget`}</code>
         <section id="privacy">
           <h2>Privacy</h2>
           <p>
-            Aegis has no telemetry. The CLI talks only to the model provider you configure. Your ledger, sessions and settings
-            live in <code>~/.aegis/</code>; handoffs and project memory live in your project&apos;s <code>.aegis/</code> folder (add
+            Penny has no telemetry. The CLI talks only to the model provider you configure. Your ledger, sessions and settings
+            live in <code>~/.penny/</code>; handoffs and project memory live in your project&apos;s <code>.penny/</code> folder (add
             it to <code>.gitignore</code>, or commit it to share with your team). The Spend Explorer reads files in your browser
             and uploads nothing.
           </p>

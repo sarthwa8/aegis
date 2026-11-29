@@ -1,12 +1,12 @@
-# Aegis — Team tier (cloud control plane)
+# Penny — Team tier (cloud control plane)
 
-The optional, self-hostable backend for Aegis. Developers keep working locally
+The optional, self-hostable backend for Penny. Developers keep working locally
 with their own keys; this plane only aggregates **spend metadata** — never source
-code, never API keys — and only what each developer chooses to `aegis sync`.
+code, never API keys — and only what each developer chooses to `penny sync`.
 
 ## What it does
 
-- **Verifies before it trusts.** The CLI hash-chains its local ledger; `aegis
+- **Verifies before it trusts.** The CLI hash-chains its local ledger; `penny
   sync` pushes a batch, and the ingest Lambda re-verifies the chain against the
   device's stored head before recording anything. A tampered or reordered
   ledger is rejected — so org spend totals are trustworthy without trusting each
@@ -19,7 +19,7 @@ code, never API keys — and only what each developer chooses to `aegis sync`.
 ## Architecture
 
 ```
-CLI  ──aegis sync──▶  API Gateway (HTTP + Cognito JWT authorizer)
+CLI  ──penny sync──▶  API Gateway (HTTP + Cognito JWT authorizer)
                          │
               ┌──────────┼───────────┐
               ▼          ▼           ▼
@@ -72,16 +72,16 @@ aws cognito-idp admin-set-user-password --user-pool-id <POOL_ID> \
 Connect the CLI and sync:
 
 ```bash
-aegis login --url <api_base_url> --region <region> \
+penny login --url <api_base_url> --region <region> \
             --client-id <cognito_cli_client_id> --org yourco
-aegis sync           # pushes the local hash-chained ledger
-aegis policy         # shows the org policy
+penny sync           # pushes the local hash-chained ledger
+penny policy         # shows the org policy
 ```
 
 Set an org policy (admin role required):
 
 ```bash
-curl -X PUT "$AEGIS_CLOUD_URL/v1/policy" \
+curl -X PUT "$PENNY_CLOUD_URL/v1/policy" \
   -H "authorization: Bearer $ID_TOKEN" -H "content-type: application/json" \
   -d '{"perSessionCapUsd":2.0,"modelAllowlist":["claude-sonnet-5-5","claude-haiku-5-5"]}'
 ```
@@ -116,7 +116,7 @@ WEB_CLIENT=$(terraform -chdir=../infra output -raw cognito_web_client_id)
 BUCKET=$(terraform -chdir=../infra output -raw dashboard_bucket)
 
 cat > dist/config.js <<EOF
-window.AEGIS_CONFIG = { apiUrl: "$API_URL", region: "$REGION", clientId: "$WEB_CLIENT" };
+window.PENNY_CONFIG = { apiUrl: "$API_URL", region: "$REGION", clientId: "$WEB_CLIENT" };
 EOF
 
 aws s3 sync dist "s3://$BUCKET" --delete

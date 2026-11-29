@@ -12,12 +12,12 @@ const site =
 
 export const metadata: Metadata = {
   metadataBase: new URL(site),
-  title: { default: "Aegis — spend control for AI coding agents", template: "%s · Aegis" },
+  title: { default: "Penny — spend control for AI coding agents", template: "%s · Penny" },
   description:
     "A coding agent with a budget it actually respects, plus a cost status line and budget cap for Claude Code. Live spend meter, plan-then-pay, handoffs, honest estimates.",
   openGraph: {
     type: "website",
-    title: "Aegis — spend control for AI coding agents",
+    title: "Penny — spend control for AI coding agents",
     description: "Know what your AI coding costs. Cap it. Hand it off cleanly when the money runs out.",
     images: ["/og.png"],
   },

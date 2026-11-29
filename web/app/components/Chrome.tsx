@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const GITHUB = "https://github.com/sarthwa8/aegis";
+export const GITHUB = "https://github.com/sarthwa8/penny";
 
 export function Shield() {
   return (
@@ -15,9 +15,9 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="page">
-        <Link href="/" className="wordmark" aria-label="Aegis home">
+        <Link href="/" className="wordmark" aria-label="Penny home">
           <Shield />
-          Aegis
+          Penny
         </Link>
         <nav className="nav" aria-label="Main">
           <Link href="/docs">Docs</Link>
@@ -40,7 +40,7 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="page">
-        <p>Aegis is open source (MIT) and built on the Claude Agent SDK. It isn&apos;t affiliated with Anthropic.</p>
+        <p>Penny is open source (MIT) and built on the Claude Agent SDK. It isn&apos;t affiliated with Anthropic.</p>
         <nav aria-label="Footer">
           <Link href="/docs">Docs</Link>
           <Link href="/explorer">Spend Explorer</Link>

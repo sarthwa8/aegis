@@ -43,7 +43,7 @@ export function installCrashSafety(hooks: CrashSafetyHooks): () => void {
   };
   const onFatal = (err: unknown) => {
     mark();
-    process.stderr.write(`\nAegis crashed: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
+    process.stderr.write(`\nPenny crashed: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
     process.exit(1);
   };
 

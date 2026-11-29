@@ -1,7 +1,7 @@
 name: Website
 
 # Builds the web app (web/) as a static site and publishes it to GitHub Pages
-# under /aegis. The same app deploys to Vercel at the root path.
+# under /penny. The same app deploys to Vercel at the root path.
 on:
   push:
     branches: [main]
@@ -39,8 +39,8 @@ jobs:
       - name: Build the static site
         working-directory: web
         env:
-          PAGES_BASE_PATH: /aegis
-          SITE_URL: https://sarthwa8.github.io/aegis
+          PAGES_BASE_PATH: /penny
+          SITE_URL: https://sarthwa8.github.io/penny
         run: |
           npm ci
           npm run build

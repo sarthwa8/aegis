@@ -25,7 +25,7 @@ export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 export const EFFORT_LEVELS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 export type SessionMode = "default" | "plan" | "acceptEdits";
 
-/** Context size at which Aegis suggests a handoff to start lean. */
+/** Context size at which Penny suggests a handoff to start lean. */
 export const CONTEXT_NUDGE_TOKENS = 150_000;
 
 /** The SDK's own hard stop sits this far above the graceful governor. */
@@ -292,7 +292,7 @@ export class AgentSession extends EventEmitter implements SessionLike {
       cwd: this.opts.cwd,
       canUseTool,
       // Explicit: left unset, the engine may start in `auto`, where a classifier
-      // approves tool calls and Aegis's permission prompts never appear.
+      // approves tool calls and Penny's permission prompts never appear.
       permissionMode: this.currentMode,
       enableFileCheckpointing: true,
       includePartialMessages: true,

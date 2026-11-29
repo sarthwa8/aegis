@@ -1,44 +1,44 @@
-import { CONFIG_FILE, PRICING_FILE, ensureAegisDir } from "./paths.js";
+import { CONFIG_FILE, PRICING_FILE, ensurePennyDir } from "./paths.js";
 import { setPricingOverrides } from "../cost/pricing.js";
 import {
   ConfigSchema,
   PricingOverridesSchema,
   SCHEMA_VERSION,
   ConfigError,
-  type AegisConfig,
+  type PennyConfig,
 } from "./schema.js";
 import { readValidated, writeAtomic } from "./io.js";
 
-export type { AegisConfig } from "./schema.js";
+export type { PennyConfig } from "./schema.js";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
-const DEFAULTS: AegisConfig = {
+const DEFAULTS: PennyConfig = {
   defaultModel: DEFAULT_MODEL,
 };
 
 /**
- * Load ~/.aegis/config.json. Missing file → defaults. A present-but-invalid
+ * Load ~/.penny/config.json. Missing file → defaults. A present-but-invalid
  * file throws ConfigError — we fail loud rather than silently run unbudgeted.
  * Callers surface the message and exit (see cli.ts).
  */
-export function loadConfig(): AegisConfig {
+export function loadConfig(): PennyConfig {
   return { ...DEFAULTS, ...(loadRawConfig() ?? {}) };
 }
 
 /** Only what the user wrote — no defaults merged in. */
-export function loadRawConfig(): AegisConfig | undefined {
+export function loadRawConfig(): PennyConfig | undefined {
   return readValidated(CONFIG_FILE, ConfigSchema);
 }
 
-export function saveConfig(config: AegisConfig): void {
-  ensureAegisDir();
+export function saveConfig(config: PennyConfig): void {
+  ensurePennyDir();
   const { schemaVersion: _ignored, ...rest } = config;
   writeAtomic(CONFIG_FILE, JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...rest }, null, 2) + "\n");
 }
 
 /**
- * Load ~/.aegis/pricing.json overrides. Pricing is display-only (the SDK's
+ * Load ~/.penny/pricing.json overrides. Pricing is display-only (the SDK's
  * reported cost is authoritative for billing), so a bad overrides file is a
  * warning, not a hard failure — we keep the shipped table and continue.
  */

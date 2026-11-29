@@ -16,7 +16,7 @@ import { addMemory, forgetMemory, memoryPrompt, readMemory } from "../src/memory
 
 let dir: string;
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "aegis-handoff-"));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "penny-handoff-"));
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
@@ -83,7 +83,7 @@ describe("handoff notes", () => {
     expect(md).toContain("> Not done: signup.test.ts.");
     expect(md).toContain("- `tests/auth/login.test.ts`");
     expect(md).toContain("- `npm test -- tests/auth`");
-    expect(md).toContain("aegis --resume sess-abc123");
+    expect(md).toContain("penny --resume sess-abc123");
   });
 
   it("include a note from the developer when given one", () => {
@@ -112,7 +112,7 @@ describe("handoff notes", () => {
     const prompt = pickupPrompt(buildHandoff(input()));
     expect(prompt).toMatch(/check the current state/);
     expect(prompt).toContain("<handoff>");
-    expect(prompt).not.toContain("aegis:handoff status");
+    expect(prompt).not.toContain("penny:handoff status");
   });
 });
 
@@ -128,8 +128,8 @@ describe("project memory", () => {
   });
 
   it("survives hand edits to the file", () => {
-    fs.mkdirSync(path.join(dir, ".aegis"), { recursive: true });
-    fs.writeFileSync(path.join(dir, ".aegis", "memory.md"), "# My notes\n\n- one\nsome prose\n- two\n");
+    fs.mkdirSync(path.join(dir, ".penny"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".penny", "memory.md"), "# My notes\n\n- one\nsome prose\n- two\n");
     expect(readMemory(dir)).toEqual(["one", "two"]);
   });
 

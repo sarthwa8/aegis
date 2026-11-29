@@ -14,18 +14,18 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. aegis --budget 0.5
+        1. penny --budget 0.5
         2. ...
   - type: input
     id: version
     attributes:
-      label: aegis --version
+      label: penny --version
     validations:
       required: true
   - type: textarea
     id: doctor
     attributes:
-      label: Output of `aegis doctor`
+      label: Output of `penny doctor`
       render: text
   - type: input
     id: env

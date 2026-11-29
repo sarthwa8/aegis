@@ -54,7 +54,7 @@ export function hasCredentials(): boolean {
 
 function requireTty(): boolean {
   if (process.stdin.isTTY) return true;
-  console.error('Interactive mode needs a terminal. For scripts and CI, use: aegis -p "<prompt>"');
+  console.error('Interactive mode needs a terminal. For scripts and CI, use: penny -p "<prompt>"');
   process.exitCode = 1;
   return false;
 }
@@ -173,7 +173,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
       onBudgetHalted: () => {
         const file = project.writeHandoffNow("budget");
         return file
-          ? [`Handoff written to ${path.relative(opts.cwd, file)}. Next time: aegis --pickup`]
+          ? [`Handoff written to ${path.relative(opts.cwd, file)}. Next time: penny --pickup`]
           : [];
       },
       initialPrompt: pickup?.prompt ? { label: "(continuing the latest handoff)", text: pickup.prompt } : undefined,
@@ -213,7 +213,7 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
   const session = new DemoSession({ cwd: opts.cwd, stepDelayMs: opts.stepDelayMs });
   session.start();
   // The demo never writes into your project: its handoffs go to a temp folder.
-  const demoDir = fs.mkdtempSync(path.join(os.tmpdir(), "aegis-demo-"));
+  const demoDir = fs.mkdtempSync(path.join(os.tmpdir(), "penny-demo-"));
   const project = bindProject({ dir: demoDir, getSession: () => session });
   const app = render(
     React.createElement(App, {
@@ -226,7 +226,7 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
       project: project.commands,
       onBudgetHalted: () => {
         const file = project.writeHandoffNow("budget");
-        return file ? [`Handoff written to ${path.relative(demoDir, file)} (demo: in a temp folder). Next time: aegis --pickup`] : [];
+        return file ? [`Handoff written to ${path.relative(demoDir, file)} (demo: in a temp folder). Next time: penny --pickup`] : [];
       },
     }),
   );
@@ -236,10 +236,10 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
     [
       "",
       "  That was a scripted demo — nothing was sent to an API or billed.",
-      "  To run Aegis on your own code:",
+      "  To run Penny on your own code:",
       "",
       "    export ANTHROPIC_API_KEY=sk-ant-...      # console.anthropic.com/settings/keys",
-      "    aegis --budget 1",
+      "    penny --budget 1",
       "",
     ].join("\n"),
   );
@@ -252,23 +252,23 @@ function printExitSummary(session: SessionLike, model: string, handoffPath?: str
   if (snap.turns === 0 && !id) return;
   const cost = isUnpriced(model) && snap.sessionCostUsd === 0 ? "unpriced" : formatUSD(session.liveCostUsd());
   const lines = ["", `  Session ${cost} · ${snap.turns} turn${snap.turns === 1 ? "" : "s"} · ${model}`];
-  if (handoffPath) lines.push(`  Handoff: ${handoffPath}  ·  continue cheaply with: aegis --pickup`);
-  if (id) lines.push(`  Resume with full context: aegis --resume ${id}`);
+  if (handoffPath) lines.push(`  Handoff: ${handoffPath}  ·  continue cheaply with: penny --pickup`);
+  if (id) lines.push(`  Resume with full context: penny --resume ${id}`);
   console.log(lines.join("\n") + "\n");
 }
 
 function printOnboarding(): void {
   const lines = [
     "",
-    "  Aegis — a budget-governed coding agent. Powered by Claude.",
+    "  Penny — a budget-governed coding agent. Powered by Claude.",
     "",
     "  No API credentials found. To get started:",
     "",
     "    1. Create a key at https://console.anthropic.com/settings/keys",
     "    2. export ANTHROPIC_API_KEY=sk-ant-...",
-    "    3. Run `aegis --budget 1` (a $1 cap for the session).",
+    "    3. Run `penny --budget 1` (a $1 cap for the session).",
     "",
-    "  Want to see it first? `aegis demo` runs a scripted session with no key and no cost.",
+    "  Want to see it first? `penny demo` runs a scripted session with no key and no cost.",
     "",
     "  Amazon Bedrock, Google Vertex AI and Microsoft Foundry work too:",
     "  set CLAUDE_CODE_USE_BEDROCK=1, CLAUDE_CODE_USE_VERTEX=1 or CLAUDE_CODE_USE_FOUNDRY=1.",

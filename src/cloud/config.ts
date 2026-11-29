@@ -1,10 +1,10 @@
-// Cloud (Team tier) connection + auth state, stored at ~/.aegis/cloud.json with
+// Cloud (Team tier) connection + auth state, stored at ~/.penny/cloud.json with
 // 0600 perms. Holds the API URL, Cognito client info, the developer's tokens,
 // and the last chain hash we successfully synced. Tokens never touch logs.
 
 import fs from "node:fs";
 import { z } from "zod";
-import { CLOUD_FILE, ensureAegisDir } from "../config/paths.js";
+import { CLOUD_FILE, ensurePennyDir } from "../config/paths.js";
 import { readValidated } from "../config/io.js";
 
 export const CloudConfigSchema = z.object({
@@ -26,7 +26,7 @@ export function loadCloudConfig(): CloudConfig | undefined {
 }
 
 export function saveCloudConfig(cfg: CloudConfig): void {
-  ensureAegisDir();
+  ensurePennyDir();
   // Write with restrictive perms — this file holds refresh tokens.
   fs.writeFileSync(CLOUD_FILE, JSON.stringify(cfg, null, 2), { encoding: "utf8", mode: 0o600 });
   try {

@@ -133,7 +133,7 @@ export async function runCcGuard(): Promise<number> {
     const out = hookOutput(decision);
     if (out) process.stdout.write(JSON.stringify(out) + "\n");
   } catch {
-    // fail open: never block Claude Code because of an Penny error
+    // fail open: never block Claude Code because of a Penny error
   }
   return 0;
 }

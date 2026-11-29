@@ -178,7 +178,7 @@ export async function runOneShot(args: OneShotArgs): Promise<number> {
     if (budgetHit) {
       process.stderr.write(
         `\x1b[33mBudget exhausted — the run was stopped at ${formatUSD(out.costUsd)}. ` +
-          `Re-run with a larger --budget, or continue interactively: penny --resume ${out.sessionId}\x1b[0m\n`,
+          `Re-run with a larger --budget, or continue interactively: penny agent --resume ${out.sessionId}\x1b[0m\n`,
       );
     }
   }

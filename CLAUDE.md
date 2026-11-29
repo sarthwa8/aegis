@@ -1,6 +1,13 @@
 # Penny — project notes for agents
 
-Budget-governed coding agent CLI on the Claude Agent SDK (TypeScript + Ink). Published to npm as `penny-code`; the binary is `penny`.
+Companion CLI for AI coding agents (usage, AI blame, shared notes, cross-agent handoffs), plus an optional budget-governed agent (`penny agent`) on the Claude Agent SDK (TypeScript + Ink). Published to npm as `penny-code`; the binary is `penny`.
+
+## Companion layer
+
+- `src/agents/` parses Claude Code transcripts and Codex rollout logs into one `AgentSessionInfo` shape; every companion command (`usage`, `blame`, `memorySync`, `crossHandoff`, `overview`) consumes only that shape. Add a new agent by adding a reader there.
+- Codex format: `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl`, `{timestamp,type,payload}`; `token_count` events carry cumulative usage and `rate_limits`. Claude Code doesn't store plan limits locally — don't claim it does.
+- Claude Code hooks must fail open and never exit 2.
+- Website screenshots are recorded with vhs against synthetic fixtures only — never real user sessions.
 
 ## Layering rules (enforce these)
 

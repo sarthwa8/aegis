@@ -134,8 +134,8 @@ export function runBlame(opts: { target: string; days: number; json?: boolean })
   console.log(bold(`${file}: ${sum.attributed} of ${sum.meaningful} lines (${pct}%) trace back to AI sessions`));
   console.log("");
   for (const g of sum.sessions.slice(0, 12)) {
-    const cost = g.costUsd !== undefined ? dim(`  session ${formatUSD(g.costUsd)}`) : "";
-    console.log(`${String(g.lines).padStart(5)} lines  ${AGENT_LABEL[g.agent].padEnd(11)} ${day(g.ts)}  "${oneLine(g.prompt || "(no prompt recorded)", 56)}"${cost}`);
+    const cost = g.costUsd !== undefined ? dim(`  ${formatUSD(g.costUsd)}`) : "";
+    console.log(`${String(g.lines).padStart(5)} ${g.lines === 1 ? "line " : "lines"}  ${AGENT_LABEL[g.agent].padEnd(11)} ${day(g.ts)}  "${oneLine(g.prompt || "(no prompt recorded)", 50)}"${cost}`);
   }
   console.log(dim(`\nLine by line: penny blame ${file}:1-40`));
   return 0;

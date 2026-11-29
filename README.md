@@ -1,8 +1,8 @@
 <h1 align="center">Penny</h1>
 
 <p align="center">
-  <strong>Spend control for AI coding agents.</strong><br>
-  A terminal coding agent with a budget it actually respects, plus a cost meter and budget cap for Claude Code.
+  <strong>The companion for your AI coding agents.</strong><br>
+  See what Claude Code and Codex used, which lines they wrote and why, keep every agent on the same project notes, and hand work between them.
 </p>
 <p align="center">
   <a href="https://sarthwa8.github.io/penny/">Website</a> ·
@@ -11,182 +11,96 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/penny-code"><img alt="npm" src="https://img.shields.io/npm/v/penny-code?color=c9a24a&label=npm"></a>
   <a href="https://github.com/sarthwa8/penny/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sarthwa8/penny/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-c9a24a"></a>
-  <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-c9a24a">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-13704a"></a>
+  <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-13704a">
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Penny demo: the agent fixes a flaky test, the budget warns at 82%, asks the agent to wrap up at 100%, then halts; /budget 1 lets it continue." width="880">
-  <br>
-  <sub><code>penny demo</code> — a scripted agent running on the real budget engine. No API key, nothing billed.</sub>
+  <img src="web/public/screens/overview.png" alt="Running penny in a project: this week's usage for Claude Code and Codex, sessions in this project, an open handoff, project-note sync state and next steps." width="820">
 </p>
 
 ---
 
-Coding agents spend money non-deterministically. One prompt becomes forty tool calls, every turn re-sends the whole conversation, and you find out what it cost when the invoice arrives. Hitting Ctrl+C to stop the bleeding leaves a half-edited file and no explanation.
+Coding agents are very good at the work and not very good at telling you about it afterwards. How close are you to your plan's limit? Which of these lines did an agent write, and what were you asking for at the time? Why does every agent need to be told "we use pnpm" separately? Where did the last session leave off?
 
-Penny is an interactive coding agent, built on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), the same engine that powers Claude Code. It reads your code, edits files, runs commands, and asks before anything sensitive. What it adds is **cost governance designed into the product**: you set a budget, watch it live, and when the money runs out the agent finishes or safely abandons its current change and tells you what's done and what isn't.
-
-## Try it in 30 seconds
+Penny answers those from the session files your agents already keep on your machine. It isn't another coding agent: you keep using Claude Code, Codex, Cursor or whatever you like.
 
 ```bash
-npx penny-code demo
+npx penny-code            # one-screen overview for the current project
 ```
 
-No API key needed. The demo is a scripted agent, but everything around it is real: plan approval, the meter, the budget governor, the permission prompts, the handoff and the `/budget` recovery.
+## What it does
 
-## Use Claude Code? Keep it.
+| Command | What you get |
+|---|---|
+| `penny` | Overview: this week's usage per agent, sessions in this project, open handoffs, note sync state, next steps. |
+| `penny usage` | Tokens per agent, the last five hours, the heaviest session, and **Codex plan limits with time to reset**. Costs at API prices as a yardstick. |
+| `penny blame <file>` | **Which AI session wrote each line, and the prompt behind it.** Works on code written before you installed Penny. `file:10-40` for line by line. |
+| `penny memory add "…"` | One set of project notes, written into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot instructions inside a managed block. `penny memory check` fails CI on drift. |
+| `penny handoff` / `penny pickup --to codex` | A one-page handoff from the latest session (task, files changed, commands, the agent's last words) and a fresh session in any agent that starts from it. |
+| `penny cc install --budget 2` | For Claude Code: a status line with session cost, a spending cap that asks Claude to wrap up instead of stopping mid-edit, and auto-handoffs when a session ends. `penny cc uninstall` removes it. |
 
-```bash
-npx penny-code cc spend              # what your Claude Code sessions cost, at API prices
-npm i -g penny-code && penny cc install --budget 2
-```
+<p align="center">
+  <img src="web/public/screens/blame.png" alt="penny blame src/orders.ts: lines grouped by the AI session and prompt that wrote them." width="820">
+</p>
 
-`penny cc install` adds a status line to Claude Code (session cost, context size, budget bar) and a `PreToolUse` hook that warns once at 80% and, at the cap, denies tool calls with an instruction to wrap up and summarize. It backs up your settings, leaves your own hooks alone, fails open if anything goes wrong, and `penny cc uninstall` removes it cleanly.
+## Supported agents
+
+| Agent | Usage, blame, handoffs | Shared notes |
+|---|---|---|
+| Claude Code | yes | yes (`CLAUDE.md`) |
+| Codex CLI | yes, including plan limits | yes (`AGENTS.md`) |
+| OpenCode | not yet | yes (`AGENTS.md`) |
+| Cursor | not yet | yes (`.cursor/rules/penny.mdc`) |
+| Gemini CLI | can pick up handoffs | yes (`GEMINI.md`) |
+| GitHub Copilot | not yet | yes (`.github/copilot-instructions.md`) |
+
+Penny reads `~/.claude/projects` (or `CLAUDE_CONFIG_DIR`) and `~/.codex/sessions` (or `CODEX_HOME`). Adding an agent needs a stable, documented session format; open an issue if you'd like one.
 
 ## Install
 
 ```bash
-npm install -g penny-code          # Node 20+; installs the `penny` command
-export ANTHROPIC_API_KEY=sk-ant-...  # https://console.anthropic.com/settings/keys
-penny --budget 1                     # an interactive session capped at $1
+npm install -g penny-code     # Node 20+; installs the `penny` command
 ```
 
-Amazon Bedrock, Google Vertex AI and Microsoft Foundry work too: set `CLAUDE_CODE_USE_BEDROCK=1`, `CLAUDE_CODE_USE_VERTEX=1` or `CLAUDE_CODE_USE_FOUNDRY=1` with that platform's usual credentials.
+## Penny's own agent (optional)
 
-## What you get
-
-**A live meter.** The status bar shows session spend, today's spend across every session, and a budget bar, updated as tokens stream. Each turn's cost is printed inline as it completes.
-
-**A budget that lands the plane.** `--budget 0.50` doesn't just kill the process at 50¢:
-
-| Spend | What happens |
-|---|---|
-| 80% | A warning; nothing is blocked. |
-| 100% | The agent is told, in plain words, to stop starting new work, finish or safely abandon the current change, and summarize what's done and what remains. It gets one turn to do it. |
-| That turn ends | **Halted.** Every tool call is denied at the permission boundary and new prompts are refused, because even a text-only reply costs money. `/budget 2` raises the cap and picks up where it left off. |
-| 120% mid-turn | If the wrap-up turn itself runs away, it's stopped. |
-| 130% | The SDK's native hard stop, sized to the spend already incurred. A backstop that should never fire. |
-
-**Honest estimates, before you spend anything.** Example output; the "Typical" line appears once a project has history:
-
-```text
-$ penny estimate "add rate limiting to the login route"
-
-penny estimate  ·  claude-opus-5-5
-
-  Worst case     ≤ $7.17     15 turns at full output, nothing cached
-  With caching   ≤ $3.31     same 15 turns, history re-read from the prompt cache
-  Typical here   ~ $0.38     median of 14 sessions in this project · p90 $1.12 · ~6 turns
-
-  No API call was made. Cap it with: penny --budget 2
-```
-
-The ceilings are arithmetic on how the API actually bills (every turn re-sends the history). "Typical" is the median and p90 of *your own* past sessions in this project. You get both, clearly labeled, and never a single made-up number.
-
-**See the plan, and its price, before anything changes.** `penny --plan` (or `/plan`) has the agent investigate read-only and then propose a plan with an estimate of what carrying it out will cost. Approve it with auto-edit, approve it with edit-by-edit review, or keep planning.
-
-**A loop guard for stuck agents.** When the same call fails three times in a row, or repeats five times in a short span, Penny pauses the agent and tells you why, before a stuck retry loop re-reads a growing context over and over.
-
-**Undo and effort.** `/undo` restores the files the agent changed since your last prompt (via the engine's file checkpoints). `--effort low` or `/effort low` trades reasoning depth for cost on routine work.
-
-**A spend ledger you can trust.** Every turn is appended to `~/.penny/ledger.jsonl`. Each record is SHA-256 hash-chained to the one before it, so an edited or reordered record is detectable, and `penny doctor` checks the chain. `penny spend --by project|model|day|session|branch` reports on it; `--by branch` answers "what did this feature cost in agent spend". The [Spend Explorer](https://sarthwa8.github.io/penny/explorer/) charts it in your browser without uploading anything. Nothing leaves your machine.
-
-**Permission prompts you can actually evaluate.** Edits show a line diff before you approve them. Shell commands are flagged when they look dangerous: `rm -rf`, `curl … | sh`, `sudo`, force-push, `chmod 777`, writes outside the project, reads of `$ANTHROPIC_*`. Choose allow once, always allow (saved to `.claude/settings.local.json`), or deny with a reason the agent sees.
-
-<p align="center"><img src="docs/permission-prompt.png" alt="An Penny permission prompt showing a one-line diff of the proposed edit, with allow once, always allow and deny options." width="760"></p>
-
-**Built for scripts and CI.**
+Penny also includes a small coding agent on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk) for people who pay per token with an API key and want hard cost control: a live meter, a budget that warns at 80%, gives the agent one wrap-up turn at 100% and then halts with a handoff, plan-then-pay, a loop guard, `/undo`, and a hash-chained spend ledger.
 
 ```bash
-penny -p "summarize what changed in src/ since main" --budget 0.25 --json
+npx penny-code demo                  # scripted tour on the real budget engine, no key needed
+export ANTHROPIC_API_KEY=sk-ant-...
+penny agent --budget 1               # interactive, capped at $1
+penny agent -p "summarize src/" --budget 0.25 --json
+penny estimate "add rate limiting to login"
 ```
 
-One-shot mode is read-only unless you pass `--allow-write`. It exits `0` on success, `1` on error and **`3` when the budget stopped the run**, so a CI job can gate on spend. `--json` prints `{ result, costUsd, budgetExhausted, turns, sessionId, … }`.
-
-**Handoffs instead of lost context.** When the budget stops a session, Penny writes a note to `.penny/handoffs/`: why it stopped, what it cost, the agent's own done/not-done summary, the files it changed and the commands it ran. `/handoff [note]` writes one whenever you like, and if you quit after the agent changed files, one is written for you. Then `penny --pickup` (or `/pickup`) starts a **fresh** session from the newest note. That's a one-page brief instead of `--resume`, which re-reads the entire earlier transcript on every turn and pays for it each time. It also works for handing a task to a teammate: the note is plain markdown.
-
-**Project memory.** `/remember use pnpm, never npm` saves a note to `.penny/memory.md` that every future session in the project follows. `/memory` lists the notes and `/forget 2` removes one. Memory is plain markdown you can edit or commit, and it's kept short on purpose: every request pays to read it.
-
-**Know what your context costs.** The status bar shows how big the conversation has grown (`ctx 84k`). `/context` turns that into money: what each request costs to re-read it, from the prompt cache and without. Past 150k tokens Penny suggests a handoff, because by then a fresh session is usually the cheaper way to continue.
-
-**Session history.** `penny sessions` lists past sessions in a project with what each cost. `penny spend --by session` and `penny handoffs` cover the rest.
-
-## Commands
-
-| Command | What it does |
-|---|---|
-| `penny` | Interactive session. `--budget <usd>`, `-m <model>`, `--plan`, `--effort <level>`, `-c` to continue the last session here, `-r <id>` to resume one. |
-| `penny -p "<prompt>"` | One prompt, non-interactive. `--allow-write`, `--json`, `--budget`. |
-| `penny demo` | The scripted tour. No key, no cost. |
-| `penny estimate "<task>"` | Worst case, with-caching and typical cost. No API call. `--max-turns`, `--json`. |
-| `penny --pickup` | Start a fresh session from the newest open handoff in this project. |
-| `penny spend` | Spend from your ledger. `--by project\|model\|day\|session\|branch`, `--days 7`, `--json`. |
-| `penny cc install` | Cost status line and budget guard for Claude Code. `--budget`, `--force`, `--project`. |
-| `penny cc spend` | What your Claude Code sessions cost at API prices. `--days`, `--json`. |
-| `penny cc budget` | Show or set the Claude Code per-session cap (`off` removes it). Also `cc status`, `cc uninstall`. |
-| `penny sessions` | Past sessions here with their cost and turns. `--all` for every project. |
-| `penny handoffs` | Handoff notes in this project. `--show` prints the newest. |
-| `penny models` | Every model Penny can price, with per-token rates. |
-| `penny config` | Show settings. `penny config set budget 2`, `penny config set model claude-sonnet-5-5`, `penny config unset budget`. |
-| `penny doctor` | Checks credentials, config, and the integrity of your spend data. |
-| `penny gc` | Quarantines corrupt ledger lines (e.g. after a crash mid-write). |
-
-Inside a session: `/cost`, `/budget <usd>`, `/plan [off]`, `/effort [level]`, `/undo`, `/context`, `/handoff [note]`, `/pickup`, `/remember <note>`, `/memory`, `/forget <n>`, `/loopguard on|off`, `/model [name]`, `/resume [n]`, `/help`, `/quit`. **Esc** interrupts the agent; **Ctrl+C** exits and prints the session's cost and how to resume it.
-
-## Configuration
-
-`penny config set budget 2` makes every session start with a $2 cap. Pass `--budget` to override it for one session.
-
-Prices ship with Penny and are used for the live meter and estimates. When the engine reports its own cost at the end of a turn, that figure wins. To add a model or correct a price without waiting for a release, create `~/.penny/pricing.json` (USD per million tokens):
-
-```json
-{
-  "my-fine-tuned-model": { "in": 3, "out": 15, "cacheRead": 0.3, "cacheWrite": 3.75 }
-}
-```
-
-Your project's `CLAUDE.md` and `.claude/settings.json` are honored, because Penny runs on the same engine as Claude Code.
-
-## Team tier (self-hosted, optional)
-
-If a team wants one view of what its agents cost, `cloud/` contains a serverless control plane for your own AWS account: API Gateway, Lambda, DynamoDB and Cognito, all in Terraform. `penny sync` pushes the hash-chained ledger, and the server **re-verifies the chain against the last head it stored for that device before recording anything**. A tampered or reordered ledger is rejected, so an org can trust a spend rollup sourced from laptops it doesn't control. Only spend metadata ever leaves a machine: never source code, prompts, or API keys. It also serves org-wide policy (per-session and per-developer daily caps, model allow and block lists) and a dashboard. See [`cloud/README.md`](cloud/README.md). It's newer than the CLI; treat it as beta.
+See the [docs](https://sarthwa8.github.io/penny/docs/#own-agent) for the full command list. A self-hosted team tier for pooled spend lives in [`cloud/`](cloud/README.md) (beta).
 
 ## Privacy
 
-No telemetry. The CLI talks to the model provider you configure and nothing else. Your ledger, sessions and settings live in `~/.penny/`; handoffs and project memory live in your project's `.penny/` folder (add it to `.gitignore`, or commit it to share with your team). The team tier is opt-in and receives only what you explicitly `penny sync`.
-
-## FAQ
-
-**How is this different from Claude Code?** Penny runs on the Claude Agent SDK, so the agent loop, tools and permissions come from the same engine. The difference is everything around cost and continuity: the live meter, the wrap-up-then-halt budget, estimates, handoffs and `--pickup` (continue cheaply instead of re-reading a transcript), project memory, context-cost tracking, the verifiable ledger, and exit codes for CI. Penny is an independent project and not an Anthropic product.
-
-**Are the numbers exact?** They are the engine's own cost estimates, reconciled turn by turn, and they track closely. Your Anthropic Console invoice is the billing record of truth.
-
-**What happens to my code when the budget runs out?** The agent gets one turn to finish or back out of its current change and write a summary. Then tools are blocked, so nothing is left half-applied by a hard kill.
-
-**Which models?** Any Claude model the SDK supports. `penny models` lists the ones with built-in prices. The default is `claude-opus-5-5`; change it with `-m` or `penny config set model`.
+No telemetry, no server, no account. Penny reads your agents' local session files and writes only to your project's `.penny/` folder, the instruction files you sync, and (if you install the extras) Claude Code's settings, after backing them up. The [Spend Explorer](https://sarthwa8.github.io/penny/explorer/) reads files in your browser and uploads nothing.
 
 ## How it's built
 
 ```
-src/ui/        Ink (React for terminals) — one input state machine, presentational dialogs
-src/session/   the only code that touches raw SDK messages; translates them into app events,
-               runs the permission bridge, recovers from crashes by resuming the session
-src/cost/      pure TypeScript, no SDK or UI imports — pricing, the live meter, the budget
-               governor, estimates, the hash-chained ledger
-src/claudecode/ Claude Code integration — transcript pricing, the status line, the budget guard hook
-cloud/         the optional team control plane (Lambda + DynamoDB + Cognito, Terraform)
-web/           the website, docs and Spend Explorer (Next.js, static export; pricing synced from src/)
+src/agents/     readers for Claude Code and Codex session logs → one AgentSessionInfo shape
+src/usage.ts, src/blame.ts, src/memorySync.ts, src/crossHandoff.ts, src/overview.ts
+                the companion commands
+src/claudecode/ Claude Code integration: transcript pricing, status line, budget guard and SessionEnd hooks
+src/cost/       pure TypeScript pricing, meter, budget governor, estimates, hash-chained ledger
+src/session/, src/ui/   Penny's own agent (Agent SDK + Ink)
+cloud/          optional team control plane (Lambda + DynamoDB + Cognito, Terraform)
+web/            website, docs and Spend Explorer (Next.js static export)
 ```
 
-The cost layer is fully unit-tested, including multi-process ledger appends and resumed-session cost reconciliation. CI runs on Linux, macOS and Windows.
+CI runs the test suite on Linux, macOS and Windows.
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Good first areas: price-table updates, more risk patterns, and Windows polish.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Good first areas: readers for more agents, price-table updates, and Windows polish.
 
 ## License
 
-[MIT](LICENSE) © Sarthak Sukhral. Penny is an independent project built on the Claude Agent SDK. It is not affiliated with or endorsed by Anthropic.
+[MIT](LICENSE) © Sarthak Sukhral. Penny is an independent project. It is not affiliated with or endorsed by Anthropic or OpenAI.

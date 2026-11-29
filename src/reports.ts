@@ -87,7 +87,7 @@ export function runEstimate(opts: { prompt: string; model: string; cwd: string; 
   } else {
     console.log(`  Typical here     ${dim("no history for this project and model yet")}`);
   }
-  console.log(dim(`\n  No API call was made. Cap it with: penny --budget ${suggestBudget(c.cachedUsd, typical?.p90SessionUsd)}`));
+  console.log(dim(`\n  No API call was made. Cap it with: penny agent --budget ${suggestBudget(c.cachedUsd, typical?.p90SessionUsd)}`));
   return 0;
 }
 
@@ -166,7 +166,7 @@ export function runSessions(opts: { cwd: string; all?: boolean; limit: number; j
     const flag = s.interrupted ? dim("  (ended mid-task)") : "";
     console.log(`${when}   ${formatUSD(s.costUsd).padStart(9)}   ${String(s.turns).padStart(5)}   ${oneLine(s.firstPrompt, 60)}${where}${flag}`);
   }
-  console.log(dim(`\nResume one with full context: penny --resume <id>   ·   ids: penny sessions --json`));
+  console.log(dim(`\nResume one with full context: penny agent --resume <id>   ·   ids: penny sessions --json`));
   return 0;
 }
 
@@ -190,7 +190,7 @@ export function runHandoffs(opts: { cwd: string; show?: boolean }): number {
     const when = new Date(h.mtimeMs).toISOString().replace("T", " ").slice(0, 16);
     console.log(`${h.open ? "● open     " : dim("○ picked up")}  ${when}  ${oneLine(h.title, 60)}  ${dim(path.relative(opts.cwd, h.file))}`);
   }
-  console.log(dim("\nContinue the newest open one: penny --pickup   ·   print it: penny handoffs --show"));
+  console.log(dim("\nContinue the newest open one: penny pickup   ·   print it: penny handoffs --show"));
   return 0;
 }
 

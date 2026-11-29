@@ -40,7 +40,7 @@ export function Explorer() {
     setStatus({ text: `Reading ${files.length} file${files.length === 1 ? "" : "s"}…` });
     const ds = await buildDataset(files);
     if (ds.sessions.length === 0) {
-      setStatus({ text: "Those files contain no priced usage. Expected an Penny ledger or Claude Code transcripts.", error: true });
+      setStatus({ text: "Those files contain no priced usage. Expected a Penny ledger or Claude Code transcripts.", error: true });
       return;
     }
     setData(ds);
@@ -76,7 +76,7 @@ export function Explorer() {
       >
         <h2>Drop files here, or choose them</h2>
         <div className="row">
-          <label className="btn btn-brass">
+          <label className="btn btn-primary">
             Choose files
             <input
               type="file"
@@ -86,7 +86,7 @@ export function Explorer() {
               onChange={async (e) => e.target.files && (await load(await readFiles(e.target.files), `${e.target.files.length} file${e.target.files.length === 1 ? "" : "s"}`))}
             />
           </label>
-          <label className="btn btn-line">
+          <label className="btn btn-plain">
             Choose a folder
             <input
               ref={folderRef}
@@ -95,7 +95,7 @@ export function Explorer() {
               onChange={async (e) => e.target.files && (await load(await readFiles(e.target.files), "your folder"))}
             />
           </label>
-          <button type="button" className="btn btn-line" onClick={loadSample}>
+          <button type="button" className="btn btn-plain" onClick={loadSample}>
             Use sample data
           </button>
         </div>

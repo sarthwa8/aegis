@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
 import { SiteFooter, SiteHeader } from "./components/Chrome";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const sans = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 const site =
@@ -12,26 +12,26 @@ const site =
 
 export const metadata: Metadata = {
   metadataBase: new URL(site),
-  title: { default: "Penny — spend control for AI coding agents", template: "%s · Penny" },
+  title: { default: "Penny — the companion for your AI coding agents", template: "%s · Penny" },
   description:
-    "A coding agent with a budget it actually respects, plus a cost status line and budget cap for Claude Code. Live spend meter, plan-then-pay, handoffs, honest estimates.",
+    "Penny works alongside Claude Code, Codex and other coding agents: see what they used, which lines they wrote, keep them on one set of project rules, and hand work between them.",
   openGraph: {
     type: "website",
-    title: "Penny — spend control for AI coding agents",
-    description: "Know what your AI coding costs. Cap it. Hand it off cleanly when the money runs out.",
+    title: "Penny — the companion for your AI coding agents",
+    description: "See what your coding agents used, which lines they wrote, and keep them all on the same page.",
     images: ["/og.png"],
   },
   twitter: { card: "summary_large_image", images: ["/og.png"] },
   icons: {
-    icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 L20 5 V11 C20 16.2 16.6 20.3 12 22 C7.4 20.3 4 16.2 4 11 V5 Z' fill='%23d3a752'/%3E%3C/svg%3E",
+    icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23b4692e'/%3E%3Ccircle cx='16' cy='16' r='11.5' fill='none' stroke='%23f3c79c' stroke-width='1.5'/%3E%3Ctext x='16' y='21.5' text-anchor='middle' font-family='Georgia,serif' font-size='15' font-weight='700' fill='%23fff3e6'%3Ep%3C/text%3E%3C/svg%3E",
   },
 };
 
-export const viewport: Viewport = { themeColor: "#15110b", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#fbfbf9", colorScheme: "light" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <SiteHeader />
         <main>{children}</main>

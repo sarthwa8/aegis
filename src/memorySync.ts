@@ -18,7 +18,7 @@ export interface Target {
 
 export const TARGETS: Target[] = [
   { file: "CLAUDE.md", agents: "Claude Code", always: true },
-  { file: "AGENTS.md", agents: "Codex, OpenCode, Cursor, Copilot and other AGENTS.md agents", always: true },
+  { file: "AGENTS.md", agents: "Codex, OpenCode, Cursor and more", always: true },
   { file: "GEMINI.md", agents: "Gemini CLI", always: false, detect: "GEMINI.md" },
   { file: ".cursor/rules/penny.mdc", agents: "Cursor", always: false, detect: ".cursor", cursorRule: true },
   { file: ".github/copilot-instructions.md", agents: "GitHub Copilot", always: false, detect: ".github/copilot-instructions.md" },
@@ -75,7 +75,8 @@ export function runMemory(opts: { action?: string; args: string[]; all?: boolean
   const dir = process.cwd();
   const action = opts.action ?? "list";
   const report = (r: SyncResult[]) => {
-    for (const x of r) console.log(`  ${x.status === "written" ? "updated  " : x.status === "unchanged" ? "up to date" : "OUT OF DATE"}  ${x.file.padEnd(32)} ${x.agents}`);
+    const label = { written: "updated", unchanged: "up to date", "out-of-date": "out of date" } as const;
+    for (const x of r) console.log(`  ${label[x.status].padEnd(11)} ${x.file.padEnd(32)} ${x.agents}`);
   };
 
   if (action === "add") {

@@ -94,7 +94,7 @@ export function runUsage(opts: { days: number; json?: boolean }): number {
       }
       if (u.limits.plan) console.log(dim(`    plan: ${u.limits.plan} · as of ${new Date(u.limits.at).toLocaleString()}`));
     } else if (u.agent === "claude-code") {
-      console.log(dim("    plan limits: Claude Code doesn't record them locally; /usage inside Claude Code shows them"));
+      console.log(dim("    plan limits: not stored locally; run /usage inside Claude Code"));
     }
     if (u.topSession) console.log(dim(`    biggest session: "${u.topSession.prompt.replace(/\s+/g, " ").slice(0, 60)}"`));
   }

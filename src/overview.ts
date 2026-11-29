@@ -29,7 +29,7 @@ export function runOverview(): number {
   for (const u of rows) {
     const money = u.costUsd !== undefined ? ` · ${formatUSD(u.costUsd)} at API prices` : "";
     const limit = u.limits?.primary ? ` · ${describeWindow(u.limits.primary)}` : "";
-    console.log(`  ${AGENT_LABEL[u.agent].padEnd(12)} ${u.sessions} sessions · ${compactTokens(u.tokens)} tokens${money}${limit}`);
+    console.log(`  ${AGENT_LABEL[u.agent].padEnd(12)} ${u.sessions} session${u.sessions === 1 ? "" : "s"} · ${compactTokens(u.tokens)} tokens${money}${limit}`);
   }
 
   console.log("");
@@ -54,7 +54,7 @@ export function runOverview(): number {
   }
   console.log("");
   console.log(bold("Next steps"));
-  if (!cc.statusLine) console.log("  penny cc install --budget 2     cost status line, budget cap and auto-handoffs in Claude Code");
+  if (!cc.statusLine) console.log("  penny cc install --budget 2     status line, budget cap and auto-handoffs for Claude Code");
   console.log("  penny blame <file>              which AI session wrote which lines");
   console.log("  penny usage                     usage and limits for each agent");
   console.log(dim("\n  All commands: penny --help"));

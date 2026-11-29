@@ -3,7 +3,7 @@ import { Explorer } from "./Explorer";
 
 export const metadata: Metadata = {
   title: "Spend Explorer",
-  description: "See what your AI coding agents cost, by day, project, model and session. Reads an Penny ledger or Claude Code transcripts entirely in your browser.",
+  description: "See what your AI coding agents cost, by day, project, model and session. Reads a Penny ledger or Claude Code transcripts entirely in your browser.",
 };
 
 export default function ExplorerPage() {
@@ -13,7 +13,7 @@ export default function ExplorerPage() {
         <h1>Spend Explorer</h1>
         <p>
           See where your AI coding money goes: by day, project, model and session, plus what the same work would have cost on
-          other models. Reads an Penny ledger or Claude Code transcripts, and verifies Penny ledgers for tampering.
+          other models. Reads a Penny ledger or Claude Code transcripts, and verifies Penny ledgers for tampering.
         </p>
       </div>
       <Explorer />

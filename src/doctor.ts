@@ -69,7 +69,7 @@ function checkAuth(): Check {
 function checkTty(): Check {
   return process.stdin.isTTY
     ? { status: "ok", label: "Terminal", detail: "interactive TTY" }
-    : { status: "warn", label: "Terminal", detail: "not a TTY", fix: "Interactive mode needs a terminal; use `penny -p` in scripts." };
+    : { status: "warn", label: "Terminal", detail: "not a TTY", fix: "Interactive mode needs a terminal; use `penny agent -p` in scripts." };
 }
 
 function checkEngine(): Check {

@@ -1,4 +1,4 @@
-// Spend Explorer core: turn dropped files (an Penny ledger, or Claude Code
+// Spend Explorer core: turn dropped files (a Penny ledger, or Claude Code
 // transcripts) into per-session spend, then roll it up. Pure and synchronous
 // except for ledger chain verification. Nothing here touches the network.
 

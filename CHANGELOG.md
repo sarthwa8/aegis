@@ -6,6 +6,18 @@ All notable changes to Penny are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Renamed to Penny** (npm `penny-code`, command `penny`) and repositioned as a companion to the coding agents you already use, rather than a replacement for them.
+- Plain `penny` now prints a one-screen overview. Penny's own agent moved to `penny agent` (same options: `--budget`, `--plan`, `-p`, `--resume`, …).
+- Website and docs redesigned: light, plain-English, every visual a real screenshot of the tool.
+
+### Added
+- **`penny usage`**: usage per agent (Claude Code and Codex), the last five hours, the heaviest session, and Codex plan limits with time to reset.
+- **`penny blame <file>`**: which AI session wrote each line and the prompt behind it, read retroactively from session logs.
+- **`penny memory`**: one set of project notes synced into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot instructions; `check` for CI.
+- **`penny handoff` / `penny pickup --to claude|codex|gemini`**: cross-agent handoffs.
+- **Auto-handoffs for Claude Code**: `penny cc install` adds a SessionEnd hook that writes a handoff when a session that changed files ends.
+
 ## [0.1.0] — 2026-11-29
 
 First public release, published to npm as `penny-code` (the command is `penny`).
@@ -29,7 +41,7 @@ First public release, published to npm as `penny-code` (the command is `penny`).
 - **Loop guard**: pauses the agent when the same call fails three times in a row or repeats five times in a short span.
 - **`/undo`** restores files changed since your last prompt via SDK file checkpoints; **`--effort`** / `/effort` sets reasoning effort.
 - **Spend by git branch**: sessions record their branch; `penny spend --by branch`. Handoffs include the branch and uncommitted diff.
-- **Website, docs and Spend Explorer** (`web/`): a browser tool that reads an Penny ledger or Claude Code transcripts locally, verifies ledger hash chains, and reprices the same tokens on other models.
+- **Website, docs and Spend Explorer** (`web/`): a browser tool that reads a Penny ledger or Claude Code transcripts locally, verifies ledger hash chains, and reprices the same tokens on other models.
 - **Team tier (beta, self-hosted)**: `penny login`, `sync`, `policy`, `logout`, and a serverless control plane in `cloud/` (Lambda, DynamoDB, Cognito, Terraform) that re-verifies each device's ledger chain before recording spend. Includes an org dashboard.
 
 ### Fixed (before release)

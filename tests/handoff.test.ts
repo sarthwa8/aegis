@@ -83,7 +83,7 @@ describe("handoff notes", () => {
     expect(md).toContain("> Not done: signup.test.ts.");
     expect(md).toContain("- `tests/auth/login.test.ts`");
     expect(md).toContain("- `npm test -- tests/auth`");
-    expect(md).toContain("penny --resume sess-abc123");
+    expect(md).toContain("penny agent --resume sess-abc123");
   });
 
   it("include a note from the developer when given one", () => {

@@ -97,7 +97,7 @@ const OUTRO: Step[] = [
     kind: "say",
     text:
       "This is a scripted demo, so that's the end of the story. To run the real agent on your code:\n" +
-      "  export ANTHROPIC_API_KEY=sk-ant-...\n  penny --budget 1",
+      "  export ANTHROPIC_API_KEY=sk-ant-...\n  penny agent --budget 1",
     usage: u(200, 60, 0, 0),
   },
 ];

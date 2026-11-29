@@ -173,7 +173,7 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
       onBudgetHalted: () => {
         const file = project.writeHandoffNow("budget");
         return file
-          ? [`Handoff written to ${path.relative(opts.cwd, file)}. Next time: penny --pickup`]
+          ? [`Handoff written to ${path.relative(opts.cwd, file)}. Next time: penny pickup`]
           : [];
       },
       initialPrompt: pickup?.prompt ? { label: "(continuing the latest handoff)", text: pickup.prompt } : undefined,
@@ -226,7 +226,7 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
       project: project.commands,
       onBudgetHalted: () => {
         const file = project.writeHandoffNow("budget");
-        return file ? [`Handoff written to ${path.relative(demoDir, file)} (demo: in a temp folder). Next time: penny --pickup`] : [];
+        return file ? [`Handoff written to ${path.relative(demoDir, file)} (demo: in a temp folder). Next time: penny pickup`] : [];
       },
     }),
   );
@@ -239,7 +239,7 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
       "  To run Penny on your own code:",
       "",
       "    export ANTHROPIC_API_KEY=sk-ant-...      # console.anthropic.com/settings/keys",
-      "    penny --budget 1",
+      "    penny agent --budget 1",
       "",
     ].join("\n"),
   );
@@ -252,8 +252,8 @@ function printExitSummary(session: SessionLike, model: string, handoffPath?: str
   if (snap.turns === 0 && !id) return;
   const cost = isUnpriced(model) && snap.sessionCostUsd === 0 ? "unpriced" : formatUSD(session.liveCostUsd());
   const lines = ["", `  Session ${cost} · ${snap.turns} turn${snap.turns === 1 ? "" : "s"} · ${model}`];
-  if (handoffPath) lines.push(`  Handoff: ${handoffPath}  ·  continue cheaply with: penny --pickup`);
-  if (id) lines.push(`  Resume with full context: penny --resume ${id}`);
+  if (handoffPath) lines.push(`  Handoff: ${handoffPath}  ·  continue with: penny pickup`);
+  if (id) lines.push(`  Resume with full context: penny agent --resume ${id}`);
   console.log(lines.join("\n") + "\n");
 }
 
@@ -266,7 +266,7 @@ function printOnboarding(): void {
     "",
     "    1. Create a key at https://console.anthropic.com/settings/keys",
     "    2. export ANTHROPIC_API_KEY=sk-ant-...",
-    "    3. Run `penny --budget 1` (a $1 cap for the session).",
+    "    3. Run `penny agent --budget 1` (a $1 cap for the session).",
     "",
     "  Want to see it first? `penny demo` runs a scripted session with no key and no cost.",
     "",

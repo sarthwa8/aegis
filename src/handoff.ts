@@ -72,10 +72,10 @@ export function buildHandoff(h: HandoffInput): string {
     "",
     "## Pick it up",
     "",
-    "- **Cheapest:** run `penny`, then `/pickup` (or `penny --pickup`). A fresh session starts from this note.",
+    "- **Any agent:** `penny pickup --to claude` (or `codex`, `gemini`), or `penny pickup --print` and paste it. A fresh session starts from this note.",
   );
   if (h.sessionId) {
-    lines.push(`- **Full context:** \`penny --resume ${h.sessionId}\`. Every turn re-reads the whole earlier transcript, so it costs more.`);
+    lines.push(`- **Full context:** \`penny agent --resume ${h.sessionId}\`. Every turn re-reads the whole earlier transcript, so it costs more.`);
   }
   return lines.join("\n") + "\n";
 }

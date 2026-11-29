@@ -3,6 +3,12 @@ import { CopyCommand } from "./components/CopyCommand";
 import { GITHUB } from "./components/Chrome";
 import { asset } from "@/lib/base";
 import { DotField, Spotlight, Tilt } from "./components/Effects";
+import FaultyTerminal from "./components/rb/FaultyTerminal";
+import DecryptedText from "./components/rb/DecryptedText";
+import ElectricBorder from "./components/rb/ElectricBorder";
+import LogoLoop from "./components/rb/LogoLoop";
+import MagicBento, { type MagicBentoItem } from "./components/rb/MagicBento";
+import CountUp from "./components/rb/CountUp";
 
 function Shot({ src, w, h, alt }: { src: string; w: number; h: number; alt: string }) {
   return (
@@ -26,6 +32,79 @@ const AGENTS: [string, boolean][] = [
   ["Cursor", true],
   ["Gemini CLI", true],
   ["GitHub Copilot", true],
+];
+
+function Card({ title, body, cmd, children }: { title: string; body: string; cmd: string; children?: React.ReactNode }) {
+  return (
+    <div className="bento-card">
+      <h3>{title}</h3>
+      <p>{body}</p>
+      <code className="bento-cmd">{cmd}</code>
+      {children && <div className="bento-visual">{children}</div>}
+    </div>
+  );
+}
+
+const img = (src: string, w: number, h: number, alt: string) => <img src={asset(src)} width={w} height={h} alt={alt} loading="lazy" />;
+
+const BENTO: MagicBentoItem[] = [
+  {
+    colSpan: 2,
+    content: (
+      <Card
+        title="See your usage across every agent"
+        body="What each agent used this week and in the last five hours, the heaviest session, and Codex plan limits with the time until they reset."
+        cmd="penny usage"
+      >
+        {img("/screens/usage.png", 960, 470, "penny usage lists Claude Code with 6 sessions and 7.8 million tokens, and Codex with its 5-hour limit 64% used and weekly limit 23% used.")}
+      </Card>
+    ),
+  },
+  {
+    content: (
+      <Card
+        title="Tell every agent once"
+        body="Write a project note once. Penny copies it into every agent's instructions file, and fails CI if one drifts."
+        cmd={'penny memory add "use pnpm"'}
+      >
+        <ul className="mini-files" aria-label="Instruction files Penny keeps in sync">
+          {["CLAUDE.md", "AGENTS.md", "GEMINI.md", ".cursor/rules/penny.mdc", ".github/copilot-instructions.md"].map((f) => (
+            <li key={f}>
+              <span aria-hidden="true">✓</span> {f}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    ),
+  },
+  {
+    content: (
+      <Card
+        title="Pick up where any agent left off"
+        body="A short handoff note from the last session: what was asked, which files changed, what ran. Start the next agent from it, even a different one."
+        cmd="penny pickup --to codex"
+      >
+        <div className="mini-note">
+          <strong>Handoff: let users cancel an order</strong>
+          <span>Claude Code · session ended</span>
+          <span>src/orders.ts, src/refunds.ts</span>
+          <em>“The refund test still fails: it expects cents.”</em>
+        </div>
+      </Card>
+    ),
+  },
+  {
+    colSpan: 2,
+    content: (
+      <Card
+        title="Find out which lines an AI wrote, and why"
+        body="Point Penny at a file: which lines came from an agent, which session, and the prompt that asked for them. Works on code written before you installed Penny."
+        cmd="penny blame src/orders.ts"
+      >
+        {img("/screens/blame.png", 1100, 330, "penny blame on src/orders.ts reports how many lines trace back to AI sessions, grouped by session with the prompt that produced them.")}
+      </Card>
+    ),
+  },
 ];
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
@@ -65,23 +144,43 @@ export default function Home() {
   return (
     <>
     <div className="hero-band">
-      <DotField />
-      <div className="aurora" aria-hidden="true">
-        <span />
-        <span />
-        <span />
+      <div className="hero-bg" aria-hidden="true">
+        <FaultyTerminal
+          tint="#5fd49a"
+          glyphs="characters"
+          scale={1.5}
+          digitSize={1.4}
+          timeScale={0.35}
+          scanlineIntensity={0.35}
+          glitchAmount={0.7}
+          flickerAmount={0.5}
+          curvature={0.12}
+          brightness={0.8}
+          vignette={0.55}
+          mouseStrength={0.25}
+          clickEffect="none"
+        />
       </div>
       <div className="page">
       <section className="hero">
-        <h1>Know what your coding agents did, and keep them on the same page.</h1>
+        <h1>
+          <DecryptedText
+            text="Know what your coding agents did, and keep them on the same page."
+            animateOn="view"
+            sequential
+            revealDirection="start"
+            speed={22}
+            encryptedClassName="enc"
+          />
+        </h1>
         <p className="lede">
           Penny is a small command-line companion for Claude Code, Codex and other AI coding agents. It shows what they used, which lines of
           your code they wrote, and keeps every agent working from the same project notes.
         </p>
         <div className="actions">
-          <div className="star-border">
+          <ElectricBorder color="#5fd49a" theme="dark" borderRadius={12} speed={0.8} chaos={0.6} thickness={1.5}>
             <CopyCommand command="npx penny-code" label="Copy the command that runs Penny" />
-          </div>
+          </ElectricBorder>
           <Link className="btn btn-plain" href="/docs">
             Read the docs
           </Link>
@@ -109,19 +208,19 @@ export default function Home() {
         <p className="k" id="works-h">
           Works alongside
         </p>
-        <div className="marquee">
-          <div className="marquee-track">
-            {[0, 1].map((k) => (
-              <div className="chips" key={k} aria-hidden={k === 1 ? true : undefined}>
-                {AGENTS.map(([name, tier]) => (
-                  <span key={name} className={`chip${tier ? " tier2" : ""}`}>
-                    {name}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
+        <LogoLoop
+          logos={AGENTS.map(([name, tier]) => ({
+            node: <span className={`chip${tier ? " tier2" : ""}`}>{name}</span>,
+            title: name,
+          }))}
+          speed={60}
+          gap={14}
+          logoHeight={40}
+          hoverSpeed={15}
+          fadeOut
+          fadeOutColor="#fbfbf9"
+          ariaLabel="Coding agents Penny works alongside"
+        />
         <p className="fine">Usage, AI blame and handoffs read Claude Code and Codex sessions. Shared notes reach all six.</p>
       </section>
 
@@ -172,109 +271,7 @@ export default function Home() {
           <p>Every screenshot below is the real tool, run on a sample project.</p>
         </div>
 
-        <div className="feature">
-          <div className="feature-text">
-            <h3>See your usage across every agent</h3>
-            <p>One view of what each agent used this week, what you used in the last five hours, and how close you are to your plan&apos;s limits.</p>
-            <ul>
-              <li>Codex limits, with the time until they reset</li>
-              <li>Costs at API prices, so heavy sessions stand out</li>
-              <li>The single session that used the most</li>
-            </ul>
-            <p className="try">
-              Try it: <code>penny usage</code>
-            </p>
-          </div>
-          <Shot
-            src="/screens/usage.png"
-            w={960}
-            h={470}
-            alt="penny usage lists Claude Code with 6 sessions and 7.8 million tokens, and Codex with its 5-hour limit 64% used and weekly limit 23% used."
-          />
-        </div>
-
-        <div className="feature flip">
-          <div className="feature-text">
-            <h3>Find out which lines an AI wrote, and why</h3>
-            <p>
-              Point Penny at a file and it tells you which lines came from an agent, which session, and the prompt that asked for them. It works
-              on code written before you installed Penny.
-            </p>
-            <ul>
-              <li>Whole-file summary, or line by line</li>
-              <li>Useful in code review and when debugging old changes</li>
-            </ul>
-            <p className="try">
-              Try it: <code>penny blame src/orders.ts</code>
-            </p>
-          </div>
-          <Shot
-            src="/screens/blame.png"
-            w={1100}
-            h={330}
-            alt="penny blame on src/orders.ts reports how many lines trace back to AI sessions, grouped by session with the prompt that produced them."
-          />
-        </div>
-
-        <div className="feature">
-          <div className="feature-text">
-            <h3>Tell every agent once</h3>
-            <p>
-              Keep project notes in one place. Penny writes them into each agent&apos;s own instructions file, inside a clearly marked block, and
-              leaves the rest of the file alone.
-            </p>
-            <ul>
-              <li>CLAUDE.md, AGENTS.md, GEMINI.md, Cursor rules and Copilot</li>
-              <li>
-                <code>penny memory check</code> fails in CI if a file drifts
-              </li>
-            </ul>
-            <p className="try">
-              Try it: <code>penny memory add &quot;use pnpm, never npm&quot;</code>
-            </p>
-          </div>
-          <Shot
-            src="/screens/memory.png"
-            w={1020}
-            h={200}
-            alt="penny memory lists the project notes and shows which agent instruction files are up to date."
-          />
-        </div>
-
-        <div className="feature flip">
-          <div className="feature-text">
-            <h3>Pick up where any agent left off</h3>
-            <p>
-              Penny writes a short handoff note from the last session: what was asked, which files changed, what ran, and what the agent said
-              last. Start the next agent from it, even a different one.
-            </p>
-            <ul>
-              <li>Written automatically when a Claude Code session ends</li>
-              <li>Plain Markdown, so any agent or person can read it</li>
-            </ul>
-            <p className="try">
-              Try it: <code>penny handoff</code>, then <code>penny pickup --to codex</code>
-            </p>
-          </div>
-          <Spotlight className="note-card">
-            <div className="file">.penny/handoffs/2026-11-29-14-12-7f3a91c2.md</div>
-            <h4>Handoff: let users cancel an order before it ships</h4>
-            <dl>
-              <dt>Agent</dt>
-              <dd>Claude Code</dd>
-              <dt>Stopped</dt>
-              <dd>the session ended</dd>
-              <dt>Changed</dt>
-              <dd>src/orders.ts, src/refunds.ts, tests/orders.test.ts</dd>
-              <dt>Ran</dt>
-              <dd>npm test</dd>
-            </dl>
-            <blockquote>Cancel works. The refund test still fails: it expects cents, but refunds.ts returns dollars.</blockquote>
-            <div className="then">
-              <CopyCommand command="penny pickup --to codex" />
-            </div>
-          </Spotlight>
-        </div>
+        <MagicBento items={BENTO} columns={3} rowHeight={450} gap={16} radius={18} theme="dark" glowColor="95, 212, 154" particleCount={8} />
       </section>
 
       <section className="section" aria-labelledby="cc-h">
@@ -290,7 +287,7 @@ export default function Home() {
           role="img"
           aria-label="Example Claude Code status line from Penny: $1.84 this session, 82k tokens of context, 92% of a $2.00 cap."
         >
-          <span className="y">◆ penny</span> · $1.84 session · ctx 82k · <span className="y">▓▓▓▓▓▓▓░ 92% of $2.00</span>
+          <span className="y">◆ penny</span> · <CountUp from={0} to={1.84} decimals={2} prefix="$" duration={1.6} /> session · ctx <CountUp to={82} duration={1.6} suffix="k" /> · <span className="y">▓▓▓▓▓▓▓░ <CountUp to={92} duration={1.6} suffix="%" /> of $2.00</span>
         </div>
         <div style={{ marginTop: 18 }}>
           <CopyCommand command="penny cc install --budget 2" />

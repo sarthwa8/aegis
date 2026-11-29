@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
 import { SiteFooter, SiteHeader } from "./components/Chrome";
+import ClickSpark from "./components/rb/ClickSpark";
 import "./globals.css";
 
 const sans = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -33,9 +34,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
-        <SiteHeader />
-        <main>{children}</main>
-        <SiteFooter />
+        <ClickSpark sparkColor={["#5fd49a", "#b4692e"]} sparkCount={8} sparkRadius={18}>
+          <SiteHeader />
+          <main>{children}</main>
+          <SiteFooter />
+        </ClickSpark>
       </body>
     </html>
   );

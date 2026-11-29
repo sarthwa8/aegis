@@ -309,3 +309,30 @@ ol.steps { list-style: none; padding: 0; margin-bottom: 0; }
 .site-header .nav .gh { color: #fff; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.16); }
 .site-header .nav .gh:hover { border-color: rgba(255, 255, 255, 0.4); }
 .aurora { opacity: 1; }
+
+/* ---- React Bits integration ---- */
+.hero-bg { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
+.hero-band::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 70% 55% at 30% 32%, rgba(12, 15, 13, 0.82), rgba(12, 15, 13, 0.35) 70%, transparent); }
+.hero h1 .enc { color: #5fd49a; opacity: 0.85; }
+.hero .electric-border { border-radius: 12px; }
+
+.works .logoloop { margin-top: 10px; }
+.works .logoloop .chip { white-space: nowrap; }
+
+.magic-bento { margin-top: 28px; }
+.bento-card { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.bento-card h3 { margin: 0; font-size: 1.3rem; letter-spacing: -0.015em; color: #fff; }
+.bento-card p { margin: 0; color: rgba(255, 255, 255, 0.72); font-size: 0.95rem; line-height: 1.5; max-width: 62ch; }
+.bento-cmd { align-self: flex-start; font-family: var(--font-mono), monospace; font-size: 0.85rem; color: #5fd49a;
+  background: rgba(95, 212, 154, 0.1); border: 1px solid rgba(95, 212, 154, 0.25); padding: 4px 10px; border-radius: 8px; }
+.bento-visual { margin-top: auto; min-height: 0; border-radius: 10px; overflow: hidden; background: var(--term, #16181d);
+  border: 1px solid rgba(255, 255, 255, 0.08); }
+.bento-visual img { display: block; width: 100%; height: auto; }
+.mini-note { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; font-size: 0.86rem; color: rgba(255, 255, 255, 0.75); }
+.mini-note strong { color: #fff; }
+.mini-note span { font-family: var(--font-mono), monospace; font-size: 0.78rem; }
+.mini-note em { color: #f3c79c; font-style: normal; }
+.mini-files { list-style: none; margin: 0; padding: 14px 16px; display: grid; gap: 7px; font-family: var(--font-mono), monospace; font-size: 0.8rem; color: rgba(255, 255, 255, 0.8); }
+.mini-files span { color: #5fd49a; margin-right: 4px; }
+@media (max-width: 700px) { .bento-visual { margin-top: 6px; } }

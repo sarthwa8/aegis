@@ -16,7 +16,7 @@ Examples:
   $ penny handoff && penny pickup --to codex   continue a Claude Code task in Codex
   $ penny cc install --budget 2            cost status line, budget cap and auto-handoffs in Claude Code
 
-Docs: https://sarthwa8.github.io/penny/docs/`;
+Docs: https://penny-code.vercel.app/docs/`;
 
 // Commands Claude Code runs as hooks. They must never exit 2: for a PreToolUse
 // hook that means "block this tool call", so a typo in ~/.penny/config.json

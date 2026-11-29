@@ -40,7 +40,7 @@ jobs:
         working-directory: web
         env:
           PAGES_BASE_PATH: /penny
-          SITE_URL: https://sarthwa8.github.io/penny
+          SITE_URL: https://penny-code.vercel.app
         run: |
           npm ci
           npm run build

@@ -5,9 +5,9 @@
   See what Claude Code and Codex used, which lines they wrote and why, keep every agent on the same project notes, and hand work between them.
 </p>
 <p align="center">
-  <a href="https://sarthwa8.github.io/penny/">Website</a> ·
-  <a href="https://sarthwa8.github.io/penny/docs/">Docs</a> ·
-  <a href="https://sarthwa8.github.io/penny/explorer/">Spend Explorer</a>
+  <a href="https://penny-code.vercel.app/">Website</a> ·
+  <a href="https://penny-code.vercel.app/docs/">Docs</a> ·
+  <a href="https://penny-code.vercel.app/explorer/">Spend Explorer</a>
 </p>
 
 <p align="center">
@@ -76,11 +76,11 @@ penny agent -p "summarize src/" --budget 0.25 --json
 penny estimate "add rate limiting to login"
 ```
 
-See the [docs](https://sarthwa8.github.io/penny/docs/#own-agent) for the full command list. A self-hosted team tier for pooled spend lives in [`cloud/`](cloud/README.md) (beta).
+See the [docs](https://penny-code.vercel.app/docs/#own-agent) for the full command list. A self-hosted team tier for pooled spend lives in [`cloud/`](cloud/README.md) (beta).
 
 ## Privacy
 
-No telemetry, no server, no account. Penny reads your agents' local session files and writes only to your project's `.penny/` folder, the instruction files you sync, and (if you install the extras) Claude Code's settings, after backing them up. The [Spend Explorer](https://sarthwa8.github.io/penny/explorer/) reads files in your browser and uploads nothing.
+No telemetry, no server, no account. Penny reads your agents' local session files and writes only to your project's `.penny/` folder, the instruction files you sync, and (if you install the extras) Claude Code's settings, after backing them up. The [Spend Explorer](https://penny-code.vercel.app/explorer/) reads files in your browser and uploads nothing.
 
 ## How it's built
 

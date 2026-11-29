@@ -42,7 +42,7 @@ A laptop publish has no provenance attestation. Prefer the tag workflow once `NP
 
 ## Landing page (`pages.yml`)
 
-Pushing changes to `cloud/site/`, `docs/demo.gif` or `docs/og.png` to `main` deploys the landing page to GitHub Pages at <https://sarthwa8.github.io/penny/>. Repo settings → Pages → Source must be **GitHub Actions**.
+Pushing changes to `cloud/site/`, `docs/demo.gif` or `docs/og.png` to `main` deploys a mirror of the website to GitHub Pages at <https://sarthwa8.github.io/penny/> (the main site is <https://penny-code.vercel.app>, deployed by Vercel on every push). Repo settings → Pages → Source must be **GitHub Actions**.
 
 ## Deploy the team tier (`deploy-cloud.yml`)
 

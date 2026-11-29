@@ -20,7 +20,7 @@
     "llm-cost",
     "finops"
   ],
-  "homepage": "https://sarthwa8.github.io/penny/",
+  "homepage": "https://penny-code.vercel.app/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sarthwa8/penny.git"

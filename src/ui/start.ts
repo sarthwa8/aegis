@@ -260,7 +260,7 @@ function printExitSummary(session: SessionLike, model: string, handoffPath?: str
 function printOnboarding(): void {
   const lines = [
     "",
-    "  Penny — a budget-governed coding agent. Powered by Claude.",
+    "  Penny — a budget-governed coding agent.",
     "",
     "  No API credentials found. To get started:",
     "",

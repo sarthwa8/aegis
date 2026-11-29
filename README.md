@@ -1,3 +1,4 @@
+<p align="center"><img src="web/public/coin.png" width="96" height="96" alt="Penny: a pixel-art copper penny stamped with a terminal prompt"></p>
 <h1 align="center">Penny</h1>
 
 <p align="center">

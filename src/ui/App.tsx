@@ -93,7 +93,7 @@ export function App(props: AppProps): React.ReactElement {
           { id: nextId(), kind: "notice", text: "Ask for anything, e.g. \"fix the flaky login test\", then press Enter.", level: "info" },
         ]
       : [
-          { id: nextId(), kind: "notice", text: `${PENNY_NAME} v${PENNY_VERSION} — Powered by Claude`, level: "info" },
+          { id: nextId(), kind: "notice", text: `${PENNY_NAME} v${PENNY_VERSION}`, level: "info" },
           { id: nextId(), kind: "notice", text: "Type /help for commands · Esc interrupts the agent · Ctrl+C exits", level: "info" },
         ];
     for (const note of initialNotices ?? []) {

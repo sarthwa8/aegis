@@ -9,7 +9,7 @@ All notable changes to Penny are documented here. The format follows
 ### Changed
 - **Renamed to Penny** (npm `penny-code`, command `penny`) and repositioned as a companion to the coding agents you already use, rather than a replacement for them.
 - Plain `penny` now prints a one-screen overview. Penny's own agent moved to `penny agent` (same options: `--budget`, `--plan`, `-p`, `--resume`, …).
-- Website and docs redesigned: light, plain-English, every visual a real screenshot of the tool.
+- Website redesigned: minimal and dark, with a pixel-art penny; every product visual is a real screenshot of the tool. Removed the "Powered by Claude" byline everywhere.
 
 ### Added
 - **Claude Code plugin** (`plugin/`, marketplace in `.claude-plugin/`): `/penny:overview`, `usage`, `blame`, `notes`, `handoff`, `pickup` and `budget` as slash commands, plus automatic handoffs, for people who use Claude Code in the desktop app or without a terminal.

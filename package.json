@@ -1,7 +1,7 @@
 {
   "name": "penny-code",
   "version": "0.1.0",
-  "description": "A coding agent for your terminal with a budget it actually respects. Live spend meter, graceful budget caps, honest pre-run estimates. Powered by Claude.",
+  "description": "The companion for your AI coding agents: usage and limits, AI blame, one set of project notes for every agent, and handoffs between Claude Code, Codex and others.",
   "type": "module",
   "license": "MIT",
   "author": "Sarthak Sukhral (https://github.com/sarthwa8)",

@@ -38,6 +38,6 @@ Companion CLI for AI coding agents (usage, AI blame, shared notes, cross-agent h
 
 ## Product constraints
 
-- Own branding only — never present as "Claude Code" (byline: "Powered by Claude").
+- Own branding only — never present as "Claude Code", and no "Powered by Claude" byline: Penny works with every agent, not one vendor.
 - API-key auth only (or Bedrock/Vertex/Foundry env flags); no claude.ai login.
 - Anything budget-related fails loud: a malformed budget/config/price must error, never fall back to unbudgeted.

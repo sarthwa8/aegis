@@ -42,7 +42,7 @@ export interface CommandResult {
 }
 
 const HELP = [
-  `${PENNY_NAME} v${PENNY_VERSION} — Powered by Claude`,
+  `${PENNY_NAME} v${PENNY_VERSION}`,
   "",
   "  /help              show this help",
   "  /model [name]      show or switch the model",
